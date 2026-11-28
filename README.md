@@ -33,21 +33,21 @@ Open **http://localhost:3000** after either run command.
 
 ## Pages
 
-| Route | Design |
-| --- | --- |
-| `/` | Moonlit Hogwarts hero, autonomous Golden Snitch, house banners, interactive three-day timeline, Goblet of Fire, Deathly Hallows, Technika story, BIT Patna, sponsors, invitation |
-| `/registrations` | Great Hall, Sorting Ceremony, four house tracks, festival countdown, FAQs, calendar download |
-| `/members` | Ministry notice wall, framed Educational Decrees, sealed portraits, chamber filters, accessible decree dialogs |
-| `/delegate` | Triwizard crest, three academy paths, contingent preview |
-| `/alumni` | Hall of Legacies, Pensieve memory vials, ancient ledger |
-| `/contact` | Owl Post letter, wax seal, celestial owlery, campus directions |
-| `/login` | Illustrated Sorting Hat sign-in, saved-house greeting, and password-reset request |
-| `/signup` | Full name, college, phone, email, password → same-page Sorting Hat ceremony and reveal |
-| `/sorting` | Sign-in-protected compatibility redirect to the ceremony step inside `/signup` |
-| `/dashboard` | Server-protected member dashboard with profile details, festival shortcuts, and saved house theme |
-| `/account` | Server-protected common room, read-only profile house, and sign-out |
-| `/reset-password` | Password change after opening a verified recovery link |
-| `/auth/callback` | PKCE email-confirmation/recovery callback with allowlisted redirects |
+| Route             | Design                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`               | Moonlit Hogwarts hero, autonomous Golden Snitch, house banners, interactive three-day timeline, Goblet of Fire, Deathly Hallows, Technika story, BIT Patna, sponsors, invitation |
+| `/registrations`  | Great Hall, Sorting Ceremony, four house tracks, festival countdown, FAQs, calendar download                                                                                     |
+| `/members`        | Ministry notice wall, framed Educational Decrees, sealed portraits, chamber filters, accessible decree dialogs                                                                   |
+| `/delegate`       | Triwizard crest, three academy paths, contingent preview                                                                                                                         |
+| `/alumni`         | Hall of Legacies, Pensieve memory vials, ancient ledger                                                                                                                          |
+| `/contact`        | Owl Post letter, wax seal, celestial owlery, campus directions                                                                                                                   |
+| `/login`          | Illustrated Sorting Hat sign-in, saved-house greeting, and password-reset request                                                                                                |
+| `/signup`         | Full name, college, phone, email, password → same-page Sorting Hat ceremony and reveal                                                                                           |
+| `/sorting`        | Sign-in-protected compatibility redirect to the ceremony step inside `/signup`                                                                                                   |
+| `/dashboard`      | Server-protected member dashboard with profile details, festival shortcuts, and saved house theme                                                                                |
+| `/account`        | Server-protected common room, read-only profile house, and sign-out                                                                                                              |
+| `/reset-password` | Password change after opening a verified recovery link                                                                                                                           |
+| `/auth/callback`  | PKCE email-confirmation/recovery callback with allowlisted redirects                                                                                                             |
 
 The five festival portals intentionally announce **coming soon**. Account flows are connected to Supabase when the environment is configured. The custom 404 keeps the same theme.
 

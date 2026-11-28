@@ -2,7 +2,7 @@
   --paper-height: min(560px, calc(100svh - 230px));
   --piece: calc(var(--paper-height) / 3);
   --paper-surface: repeating-linear-gradient(0deg, #6e4d2410 0 1px, transparent 1px 4px), radial-gradient(ellipse at 20% 10%, #f0dfb9, transparent 65%), linear-gradient(108deg, #b99461, #e2cca4 20%, #d8bd8e 78%, #bb986a);
-  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: transparent; color: #e3d3b1; font-family: var(--font-outfit), sans-serif; outline: none;
+  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: transparent; color: #e3d3b1; font-family: var(--font-tasa-orbiter), sans-serif; outline: none;
 }
 .stage:not([open]) { display: none; }
 .stage::backdrop { background: transparent; }
@@ -51,10 +51,10 @@
 .letterhead { display: flex; align-items: center; flex-direction: column; margin-bottom: 22px; color: #624720; }
 .letterhead > span { font-size: 21px; margin-bottom: 3px; }
 .letterhead strong { font-size: 21px; letter-spacing: .18em; font-weight: 600; }
-.letterhead small { margin-top: 6px; font: 7px var(--font-outfit), sans-serif; letter-spacing: .14em; }
+.letterhead small { margin-top: 6px; font: 7px var(--font-tasa-orbiter), sans-serif; letter-spacing: .14em; }
 .paperText .salutation { margin-bottom: 20px; font-family: var(--font-handwriting), cursive; font-size: 32px; line-height: 1.15; }
 .paperText .signature { font-style: italic; margin-top: 23px; }
-.postscript { display: flex; align-items: center; gap: 12px; justify-content: center; margin-top: 24px; text-align: center; font: 8px/1.5 var(--font-outfit), sans-serif; letter-spacing: .1em; color: #674c27; }
+.postscript { display: flex; align-items: center; gap: 12px; justify-content: center; margin-top: 24px; text-align: center; font: 8px/1.5 var(--font-tasa-orbiter), sans-serif; letter-spacing: .1em; color: #674c27; }
 .postscript > span { flex: 1; height: 1px; background: #8c6e403f; }
 .art[data-stage="dissolving"] .sheetPiece { mask-image: radial-gradient(circle, transparent calc(var(--dissolve) - 12%), #000 var(--dissolve)); }
 .homecoming { position: absolute; z-index: 6; top: 40%; left: 50%; width: min(840px, 90%); transform: translate(-50%, -50%); text-align: center; opacity: 0; visibility: hidden; text-shadow: 0 3px 35px #000, 0 0 70px #000; }

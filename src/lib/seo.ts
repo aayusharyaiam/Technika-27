@@ -207,7 +207,17 @@ export function createPageMetadata(path: SitePath): Metadata {
       images: [absoluteUrl(socialImage)],
     },
     robots: indexable
-      ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } }
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        }
       : { index: false, follow: false },
   };
 }

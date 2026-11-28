@@ -255,8 +255,9 @@ export function Hero() {
                 variants={heroItemVariants}
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1 text-[10px] font-medium uppercase tracking-[0.24em] text-zinc-200 backdrop-blur-md shadow-[0_0_24px_rgba(0,0,0,0.45)] sm:px-4 sm:py-1.5 sm:text-[11px]"
               >
-                <Sparkles size={12} className="text-zinc-300" /> THE MAKERS&apos;
-                CHAPTER <Sparkles size={12} className="text-zinc-300" />
+                <Sparkles size={12} className="text-zinc-300" /> THE
+                MAKERS&apos; CHAPTER{" "}
+                <Sparkles size={12} className="text-zinc-300" />
               </motion.span>
 
               <motion.div variants={heroTitleVariants}>

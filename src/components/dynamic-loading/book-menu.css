@@ -1,0 +1,376 @@
+/* ==========================================================================
+   Book-stack menu button
+   --------------------------------------------------------------------------
+   Everything lives in a 44 × 26px "scene" (origin top-left, floor at y = 26).
+
+     bottom book   x 10 → 34   y 19 → 26
+     middle book   x 11 → 33   y 12 → 19
+     top book      x 10 → 33   y  5 → 12     ← the one that moves
+
+   OPEN   The top book slides off the stack, its centre passes the edge, it
+          tips over, drops under gravity, hits the floor with a small bounce and
+          swings to rest leaning on the corner of the middle book.
+   CLOSE  The same move rewound as if levitated: lift → un-lean → glide home →
+          settle on the stack.
+
+   The resting pose is solved geometrically (book 23 × 7, corner at 33,12):
+   68° lean, +16.1px right, +5.5px down puts the foot exactly on the floor and
+   the underside exactly on the corner. If you change a book's size or
+   position, re-solve those three numbers (see the OPEN block below).
+
+   Only `translate` / `rotate` are animated, so it all runs on the compositor.
+   No layout properties are set on the button itself, so Tailwind classes you
+   pass in (lg:hidden, spacing, etc.) always win.
+   ========================================================================== */
+
+.tk-bm {
+  /* material */
+  --bm-trim: rgb(236 217 163 / 0.92);
+  --bm-page: #e6dbbd;
+  --bm-page-shade: #b9a77c;
+
+  /* cover colours – fallbacks first, tonal house colours below */
+  --bm-c1: var(--tk-accent, #9a7b45);
+  --bm-c2: var(--tk-accent, #9a7b45);
+  --bm-c3: var(--tk-accent, #9a7b45);
+  --bm-glow: var(--tk-accent, #9a7b45);
+
+  /* motion curves (cubic-bezier fallbacks; upgraded to springs below) */
+  --bm-slide: cubic-bezier(0.2, 0.8, 0.3, 1); /* quick shove, long decay   */
+  --bm-drop: cubic-bezier(0.55, 0.05, 0.9, 0.5); /* gravity: accelerate in  */
+  --bm-swing: cubic-bezier(0.3, 0, 0.2, 1.3); /* tip, land, rock to rest   */
+  --bm-lift: cubic-bezier(0.22, 0.9, 0.3, 1.25); /* levitate, tiny overshoot */
+  --bm-unlean: cubic-bezier(0.45, 0, 0.25, 1);
+  --bm-glide: cubic-bezier(0.3, 0, 0.15, 1);
+
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Tonal covers drawn from the active house colour (set on the header). */
+@supports (color: color-mix(in oklab, red, blue)) {
+  .tk-bm {
+    --bm-c1: color-mix(in oklab, var(--tk-accent, #9a7b45) 52%, #0b0908);
+    --bm-c2: color-mix(in oklab, var(--tk-accent, #9a7b45) 74%, #0b0908);
+    --bm-c3: color-mix(in oklab, var(--tk-accent, #9a7b45) 92%, #ffffff);
+    --bm-glow: color-mix(in oklab, var(--tk-accent, #9a7b45) 55%, transparent);
+  }
+}
+
+/* Real bounce + settle curves where linear() easing exists. */
+@supports (transition-timing-function: linear(0, 1)) {
+  .tk-bm {
+    /* free fall → impact at 58% → two shrinking rebounds */
+    --bm-drop: linear(
+      0,
+      0.03 10%,
+      0.119 20%,
+      0.267 30%,
+      0.476 40%,
+      0.743 50%,
+      1 58%,
+      0.958 62%,
+      0.935 66%,
+      0.93 69%,
+      0.935 72%,
+      0.958 76%,
+      1 80%,
+      0.985 83%,
+      0.98 86%,
+      0.985 89%,
+      1 92%,
+      1
+    );
+    /* tips slowly, whips round, overshoots on landing, rocks to rest */
+    --bm-swing: linear(
+      0,
+      0.02 10%,
+      0.08 20%,
+      0.2 30%,
+      0.42 40%,
+      0.75 50%,
+      1 56%,
+      1.06 62%,
+      1.075 68%,
+      1.04 75%,
+      0.985 82%,
+      0.98 88%,
+      1.005 94%,
+      1
+    );
+  }
+}
+
+/* -------------------------------- scene -------------------------------- */
+
+.tk-bm__scene {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 26px;
+  transition: scale 180ms var(--bm-slide);
+}
+
+.tk-bm:active .tk-bm__scene {
+  scale: 0.93;
+}
+
+/* soft house-coloured glow behind the books */
+.tk-bm__halo {
+  position: absolute;
+  inset: -11px -9px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.85;
+  background: radial-gradient(closest-side, var(--bm-glow), transparent);
+  transition:
+    opacity 360ms ease,
+    scale 520ms var(--bm-slide);
+}
+
+.tk-bm[data-state="open"] .tk-bm__halo {
+  opacity: 0.55;
+  scale: 1;
+}
+
+.tk-bm:focus-visible .tk-bm__halo {
+  opacity: 0.4;
+  scale: 1;
+}
+
+/* -------------------------------- books -------------------------------- */
+
+.tk-bm__book {
+  position: absolute;
+  left: var(--x, 0);
+  top: var(--y, 0);
+  width: var(--w, 100%);
+  height: 7px;
+  overflow: hidden;
+  border-radius: 1.5px 2px 2px 1.5px;
+  background: var(--cover);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 -1px 0 rgb(0 0 0 / 0.38),
+    0 0 0 0.5px rgb(0 0 0 / 0.55);
+}
+
+.tk-bm__book--base {
+  --x: 10px;
+  --y: 19px;
+  --w: 24px;
+  --cover: var(--bm-c1);
+}
+
+.tk-bm__book--mid {
+  --x: 11px;
+  --y: 12px;
+  --w: 22px;
+  --cover: var(--bm-c2);
+}
+
+.tk-bm__book--top {
+  --cover: var(--bm-c3);
+}
+
+/* cream page block between the two cover rims */
+.tk-bm__pages {
+  position: absolute;
+  inset: 1px 5px 1px 0;
+  border-radius: 1px 0 0 1px;
+  background: linear-gradient(
+    to bottom,
+    var(--bm-page) 0 2px,
+    var(--bm-page-shade) 2px 3px,
+    var(--bm-page) 3px
+  );
+}
+
+/* spine end-cap with two gilded bands */
+.tk-bm__spine {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 5px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 1px,
+      var(--bm-trim) 1px 2px,
+      transparent 2px 3px,
+      var(--bm-trim) 3px 4px,
+      transparent 4px
+    ),
+    linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.16),
+      transparent 50%,
+      rgb(0 0 0 / 0.24)
+    ),
+    var(--cover);
+}
+
+/* --------------------- the moving book: 4 nested layers ---------------------
+   .top  hover peek
+   .x    slide        (translateX)
+   .y    fall / lift  (translateY)
+   .r    tip / lean   (rotate about the book's centre)
+   Separate layers let each axis have its own timing curve and delay.        */
+
+.tk-bm__top {
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  width: 23px;
+  height: 7px;
+  translate: 0 0;
+  transition: translate 220ms var(--bm-glide);
+}
+
+.tk-bm__x,
+.tk-bm__y,
+.tk-bm__r {
+  position: absolute;
+  inset: 0;
+  will-change: translate, rotate;
+}
+
+/* CLOSED pose + CLOSE choreography: lift first, un-lean, then glide home */
+.tk-bm__y {
+  translate: 0 0;
+  transition: translate 340ms var(--bm-lift);
+}
+.tk-bm__r {
+  rotate: 0deg;
+  transition: rotate 270ms var(--bm-unlean) 60ms;
+}
+.tk-bm__x {
+  translate: 0 0;
+  transition: translate 290ms var(--bm-glide) 200ms;
+}
+
+/* OPEN pose + OPEN choreography
+   slide off (0ms) → tip past the edge (100ms) → fall (160ms) → land ≈ 320ms */
+.tk-bm[data-state="open"] .tk-bm__x {
+  translate: 16.1px 0;
+  transition: translate 400ms var(--bm-slide);
+}
+.tk-bm[data-state="open"] .tk-bm__y {
+  translate: 0 5.5px;
+  transition: translate 320ms var(--bm-drop) 160ms;
+}
+.tk-bm[data-state="open"] .tk-bm__r {
+  rotate: 68deg;
+  transition: rotate 380ms var(--bm-swing) 100ms;
+}
+
+/* closed + hovering with a real pointer: the top book lifts a hair */
+@media (hover: hover) {
+  .tk-bm:hover:not([data-state="open"]) .tk-bm__top {
+    translate: 0 -1.5px;
+  }
+  .tk-bm:hover .tk-bm__halo {
+    opacity: 0.4;
+    scale: 1;
+  }
+  .tk-bm[data-state="open"]:hover .tk-bm__halo {
+    opacity: 0.7;
+  }
+}
+
+/* ------------------------------ magic accents ------------------------------ */
+
+/* dust kicked up where the spine hits the floor */
+.tk-bm__dust {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--bm-trim);
+  opacity: 0;
+  pointer-events: none;
+}
+.tk-bm__dust--a {
+  left: 39px;
+  top: 24px;
+  width: 2px;
+  height: 2px;
+  --dx: 6px;
+  --dy: -3px;
+}
+.tk-bm__dust--b {
+  left: 40px;
+  top: 22px;
+  width: 1.5px;
+  height: 1.5px;
+  --dx: 3px;
+  --dy: -7px;
+}
+.tk-bm[data-state="open"] .tk-bm__dust {
+  animation: tk-bm-dust 420ms cubic-bezier(0.2, 0.7, 0.3, 1) 310ms both;
+}
+
+@keyframes tk-bm-dust {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1.3);
+  }
+}
+
+/* a gilded glint as the book settles back onto the stack (never on page load) */
+.tk-bm__glint {
+  position: absolute;
+  left: 29px;
+  top: 1px;
+  width: 7px;
+  height: 7px;
+  background: var(--bm-trim);
+  clip-path: polygon(
+    50% 0,
+    61% 39%,
+    100% 50%,
+    61% 61%,
+    50% 100%,
+    39% 61%,
+    0 50%,
+    39% 39%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.tk-bm[data-state="closed"] .tk-bm__glint {
+  animation: tk-bm-glint 520ms ease-out 430ms both;
+}
+
+@keyframes tk-bm-glint {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(30deg);
+  }
+}
+
+/* ----------------------------- reduced motion ----------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-bm,
+  .tk-bm *,
+  .tk-bm *::before,
+  .tk-bm *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation: none !important;
+  }
+}

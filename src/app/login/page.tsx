@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { SignupExperience, SignupLoading } from "@/components/signup-experience";
+import {
+  SignupExperience,
+  SignupLoading,
+} from "@/components/signup-experience";
 import { isEmailConfirmed, sanitizeNextPath } from "@/lib/auth/session-state";
 import { createPrivateMetadata } from "@/lib/seo";
 import { getServerSupabase } from "@/lib/supabase/server";

@@ -1,6 +1,6 @@
 import { createPageMetadata } from "@/lib/seo";
 import { BreadcrumbsSchema } from "@/components/structured-data";
-import { CoreShowcase } from "@/components/core-showcase";
+import { CoreShowcase } from "@/components/core/CoreShowcase";
 
 export const metadata = createPageMetadata("/core");
 

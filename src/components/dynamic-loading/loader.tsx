@@ -5,7 +5,7 @@ import "./technika.css";
 import { TechnikaBrand } from "./logo";
 
 /** Intro animation is ~1.9s (draw outline, then fill); this adds a short hold. */
-const MIN_VISIBLE_MS = 2400;
+const MIN_VISIBLE_MS = 2000;
 /** Safety net: never keep people waiting longer than this. */
 const MAX_WAIT_MS = 6000;
 /** Duration of the logo flying into the navbar. */

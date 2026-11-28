@@ -10,6 +10,7 @@ import { getLogoPalette } from "./house-palette";
 import { TechnikaBrand } from "./logo";
 import { NavActions } from "./nav-actions";
 import { NAV_ROUTES, type NavRoute } from "./nav-routes";
+import { BookMenuButton } from "./book-menu-button";
 
 type NavbarProps = {
   /** Routes to render. Defaults to NAV_ROUTES (nav-routes.ts). */
@@ -249,10 +250,7 @@ export function Navbar({ routes = NAV_ROUTES, ready = true }: NavbarProps) {
       >
         {/* ------------- the bar: left | middle | right ------------- */}
         <div className="relative">
-          <div
-            aria-hidden="true"
-            className="tk-stripes absolute inset-0"
-          />
+          <div aria-hidden="true" className="tk-stripes absolute inset-0" />
 
           <div className="relative grid h-14 grid-cols-[1fr_auto] items-center px-4 sm:h-16 lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:px-8">
             {/* LEFT – brand (the loader logo lands exactly on this element) */}
@@ -305,29 +303,14 @@ export function Navbar({ routes = NAV_ROUTES, ready = true }: NavbarProps) {
             </div>
 
             {/* Mobile toggle */}
-            <button
-              type="button"
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileOpen}
-              aria-controls="tk-mobile-menu"
+            <BookMenuButton
+              open={mobileOpen}
               onClick={() => setMobileOpen((v) => !v)}
-              className={`relative -mr-2 grid h-11 w-11 place-items-center justify-self-end outline-none transition-[opacity,filter] duration-700 focus-visible:ring-1 focus-visible:ring-white/60 motion-reduce:transition-none lg:hidden ${
+              controls="tk-mobile-menu"
+              className={`-mr-2 justify-self-end transition-[opacity,filter] duration-700 motion-reduce:transition-none lg:hidden ${
                 ready ? "opacity-100 blur-[0px]" : "opacity-0 blur-[8px]"
               }`}
-            >
-              <span className="relative block h-3 w-5">
-                <span
-                  className={`absolute left-0 h-0.5 w-5 bg-white transition-all duration-300 motion-reduce:transition-none ${
-                    mobileOpen ? "top-[5px] rotate-45" : "top-0 rotate-0"
-                  }`}
-                />
-                <span
-                  className={`absolute left-0 h-0.5 w-5 bg-white transition-all duration-300 motion-reduce:transition-none ${
-                    mobileOpen ? "top-[5px] -rotate-45" : "top-[10px] rotate-0"
-                  }`}
-                />
-              </span>
-            </button>
+            />
           </div>
         </div>
 

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowUpRight, Crown, Sparkles, Users } from "lucide-react";
 import { coreSections } from "@/lib/core-team";
-import CoreCard from "@/components/CoreCard";
+import CoreCard from "@/components/core/CoreCard";
+import { CoreBackground } from "@/components/core/CoreBackground";
 
 const HERO_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -24,6 +25,7 @@ export function CoreShowcase() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080808] px-4 pb-24 pt-28 text-zinc-100 sm:px-6 lg:px-10 lg:pt-32">
+      <CoreBackground />
       {/* Subtle theme-reactive radial atmosphere */}
       <div
         aria-hidden="true"

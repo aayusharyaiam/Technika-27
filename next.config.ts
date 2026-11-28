@@ -4,10 +4,17 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   async headers() {
-    return [{
-      source: "/:path*.(woff2|webp|png|jpg|jpeg|svg|mp4)",
-      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-    }];
+    return [
+      {
+        source: "/:path*.(woff2|webp|png|jpg|jpeg|svg|mp4)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [
@@ -21,7 +28,11 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 90],
   },
-  experimental: { cpus: 2, webpackMemoryOptimizations: true, agentUpgrade: "security" },
+  experimental: {
+    cpus: 2,
+    webpackMemoryOptimizations: true,
+    agentUpgrade: "security",
+  },
 };
 
 export default nextConfig;

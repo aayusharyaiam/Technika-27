@@ -63,7 +63,9 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/account/")
   ) {
     if (!confirmed) {
-      return redirectTo(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
+      return redirectTo(
+        `/login?next=${encodeURIComponent(`${pathname}${search}`)}`,
+      );
     }
     return response;
   }
@@ -85,7 +87,9 @@ export async function proxy(request: NextRequest) {
     const { data: claimsData } = await supabase.auth.getClaims();
     const isRecovery = hasRecoverySignal({
       cookieValue: request.cookies.get(RECOVERY_COOKIE_NAME)?.value,
-      claims: claimsData?.claims as { amr?: Array<{ method?: string } | string> } | undefined,
+      claims: claimsData?.claims as
+        | { amr?: Array<{ method?: string } | string> }
+        | undefined,
     });
 
     if (!isRecovery) {

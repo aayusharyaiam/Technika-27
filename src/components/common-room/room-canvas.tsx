@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useRef, useState, type Dispatch, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useRef, useState, type Dispatch } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, SoftShadows } from "@react-three/drei";
 import { ACESFilmicToneMapping, PCFShadowMap } from "three";
@@ -9,7 +9,7 @@ import type { ObjectId, RoomParticipant } from "@/lib/common-room/types";
 import type { RoomState, RoomAction } from "@/lib/common-room/interaction";
 import { explorationView } from "@/lib/common-room/camera";
 import { RoomMaterials } from "./scenes/scene-primitives";
-import { RoomObjects, EntranceDoor } from "./room-objects";
+import { RoomObjects } from "./room-objects";
 import { CameraController } from "./camera-controller";
 import { RenderLifecycle } from "./render-lifecycle";
 import type { RoomFailure } from "./room-fallback";
@@ -25,8 +25,7 @@ function SceneReady({ onReady }: { onReady: () => void }) {
   useFrame(() => { if (!sent.current) { sent.current = true; onReady(); } });
   return null;
 }
-export default function RoomCanvas({ participant, quality, motion, state, dispatch, controlsLocked, entranceRef, onSelect, onReady, onFailure }: { participant: RoomParticipant; quality: Quality; motion: boolean; state: RoomState; dispatch: Dispatch<RoomAction>; controlsLocked: boolean; entranceRef: RefObject<HTMLDivElement | null>; onSelect: (id: ObjectId) => void; onReady: () => void; onFailure: (reason: RoomFailure) => void }) {
-  const progress = useRef({ value: 0 });
+export default function RoomCanvas({ participant, quality, motion, state, dispatch, controlsLocked, onSelect, onReady, onFailure }: { participant: RoomParticipant; quality: Quality; motion: boolean; state: RoomState; dispatch: Dispatch<RoomAction>; controlsLocked: boolean; onSelect: (id: ObjectId) => void; onReady: () => void; onFailure: (reason: RoomFailure) => void }) {
   const { house } = participant; const config = roomConfigs[house];
   const [budgetDpr, setBudgetDpr] = useState(() => Math.min(window.devicePixelRatio || 1, 2));
   const onDecline = useCallback(() => setBudgetDpr((dpr) => Math.max(.65, dpr * .8)), []);
@@ -52,13 +51,12 @@ export default function RoomCanvas({ participant, quality, motion, state, dispat
           <Lightformer form="circle" intensity={4} color="#ffa253" position={[-6, 2, -4]} scale={3} />
           <Lightformer form="rect" intensity={1.2} color={config.palette.fabric} position={[0, 2, 12]} scale={[20, 4, 1]} />
         </Environment>
-        <CameraController house={house} state={state} dispatch={dispatch} motion={motion} controlsLocked={controlsLocked} progress={progress} entranceRef={entranceRef} />
+        <CameraController house={house} state={state} dispatch={dispatch} motion={motion} controlsLocked={controlsLocked} />
         {house === "slytherin" && <SlytherinScene house={house} motion={motion} quality={quality} />}
         {house === "gryffindor" && <GryffindorScene house={house} motion={motion} quality={quality} />}
         {house === "ravenclaw" && <RavenclawScene house={house} motion={motion} quality={quality} />}
         {house === "hufflepuff" && <HufflepuffScene house={house} motion={motion} quality={quality} />}
         <RoomObjects house={house} motion={motion} quality={quality} hovered={state.hovered} selected={state.selected} disabled={state.phase !== "exploring" || controlsLocked} onHover={(id) => dispatch({ type: "HOVER", id })} onSelect={onSelect} />
-        <EntranceDoor house={house} progress={progress} />
         {/* Soft pooled shadows under the furniture, grounding the model in the floor. */}
         <ContactShadows position={[0, .015, 0]} scale={30} far={5} blur={2.4} opacity={quality === "low" ? .35 : .5} resolution={quality === "high" ? 512 : 256} color="#000000" />
         <SceneReady onReady={onReady} />
