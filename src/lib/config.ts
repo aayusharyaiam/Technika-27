@@ -2,13 +2,11 @@ export const CDN_BASE_URL =
   process.env.NEXT_PUBLIC_CDN_BASE || "/images/frames";
 
 /**
- * Optional smaller frame set for phones (same file names 0001.webp … 0234.webp,
- * e.g. 960px wide). Leave the env var unset to reuse the main set – the
- * component then downsizes frames while decoding, so memory is still fine,
- * you just download more bytes than necessary.
+ * Smaller frame set for phones (same file names 0001.webp … 0234.webp, 1280x720,
+ * ~25 KB each vs ~150 KB for the 4K set). Regenerate it whenever the main frames change.
  */
 export const CDN_BASE_URL_MOBILE =
-  process.env.NEXT_PUBLIC_CDN_BASE_MOBILE || CDN_BASE_URL;
+  process.env.NEXT_PUBLIC_CDN_BASE_MOBILE || "/images/frames-mobile";
 
 export const FRAME_CONFIG = {
   COUNT: 234,
@@ -24,7 +22,7 @@ export const FRAME_CONFIG = {
   MAX_CANVAS_PIXELS: 2_400_000,
   MOBILE_MAX_CANVAS_PIXELS: 700_000,
   /** Use every Nth frame on phones (2 = half the downloads + decodes). 1 = all. */
-  MOBILE_FRAME_STEP: 1,
+  MOBILE_FRAME_STEP: 2,
   /** Budget for decoded frames kept in RAM (MB). Frames outside it are evicted. */
   DECODED_MEMORY_MB: 320,
   MOBILE_DECODED_MEMORY_MB: 96,

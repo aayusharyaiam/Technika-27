@@ -131,17 +131,17 @@ function Scene({
       <pointLight position={[layout.hat.pos[0], layout.hat.pos[1] + 1, layout.hat.pos[2] + 1.5]} color="#ffb35a" intensity={5} distance={6} />
 
       <Rig layout={layout} />
-      <Stars count={lite ? 900 : 2400} tint={palette.glow} />
-      <Candles count={lite ? 12 : 28} aspect={layout.aspect} />
+      <Stars count={lite ? 500 : 2400} tint={palette.glow} />
+      <Candles count={lite ? 8 : 28} aspect={layout.aspect} />
       <Castle position={layout.castle.pos} scale={layout.castle.scale} lite={lite} />
       <Mist
         center={[layout.castle.pos[0], layout.castle.pos[1] - 0.4, layout.castle.pos[2]]}
         width={castleWidth * 1.9}
-        count={lite ? 5 : 9}
+        count={lite ? 3 : 9}
       />
-      <Patronus {...layout.patronus} count={lite ? 3500 : 7500} />
+      <Patronus {...layout.patronus} count={lite ? 1800 : 7500} />
       <Owls aspect={layout.aspect} scale={layout.desktop ? 1.3 : 0.85} />
-      <Letters count={lite ? 4 : 9} aspect={layout.aspect} />
+      <Letters count={lite ? 3 : 9} aspect={layout.aspect} />
       <SortingHat
         position={layout.hat.pos}
         scale={layout.hat.scale}
@@ -151,7 +151,7 @@ function Scene({
         portal={portal}
       />
       <DementorFog lite={lite} />
-      <Spells color={palette.glow} core={palette.core} count={lite ? 260 : 520} />
+      <Spells color={palette.glow} core={palette.core} count={lite ? 140 : 520} />
     </>
   );
 }
@@ -220,9 +220,9 @@ export default function HeroScene({
     >
       <Canvas
         frameloop={!visible ? "never" : env.reduced ? "demand" : "always"}
-        dpr={[1, env.lite ? 1.4 : 1.75]}
+        dpr={[1, env.lite ? 1 : 1.75]}
         camera={{ position: [0, 0, CAM_Z], fov: FOV, near: 0.1, far: 120 }}
-        gl={{ antialias: !env.lite, powerPreference: "high-performance", alpha: false }}
+        gl={{ antialias: !env.lite, powerPreference: env.lite ? "default" : "high-performance", alpha: false }}
         eventSource={eventSource as RefObject<HTMLElement>}
         eventPrefix="client"
       >
