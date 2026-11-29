@@ -788,14 +788,16 @@ export function SignupExperience({
         } catch {
           /* ignore cookie cleanup failure */
         }
+        // End the recovery session; the user signs in again with the new password.
+        await client.auth.signOut();
         setMessage(
-          "Your password has been updated. Taking you to your dashboard…",
+          "Your password has been updated. Please sign in with your new password…",
         );
         setHatMood("revealed");
-        setHatSpeech("Your castle key is renewed. Step into the Great Hall!");
+        setHatSpeech("Your castle key is renewed. Return to the gates and enter!");
         setLeaving(true);
         timerRef.current = setTimeout(() => {
-          router.replace("/dashboard");
+          router.replace("/login");
           router.refresh();
         }, 1200);
       } else {

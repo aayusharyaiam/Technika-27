@@ -12645,3 +12645,41 @@ html[data-theme]
 .owl-letter > p {
   color: var(--fg-strong);
 }
+
+/* ===== Hero 3D: Sorting Hat speech ===== */
+.hat-shout,
+.hat-hint {
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-harryp, serif);
+  letter-spacing: 0.08em;
+  color: #fff2cf;
+  text-shadow: 0 0 14px rgba(255, 196, 107, 0.75), 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+.hat-shout {
+  font-size: clamp(1.1rem, 2.2vw, 1.8rem);
+  padding: 0.35em 0.9em;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(20, 14, 8, 0.75), rgba(20, 14, 8, 0));
+  animation: hat-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.hat-hint {
+  font-family: var(--font-tasa-orbiter, sans-serif);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  color: rgba(255, 236, 200, 0.75);
+  animation: hat-hint 2.4s ease-in-out infinite;
+}
+@keyframes hat-pop {
+  from { opacity: 0; transform: scale(0.6) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes hat-hint {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hat-shout, .hat-hint { animation: none; }
+}

@@ -23,6 +23,7 @@ import "lenis/dist/lenis.css";
 import "./main.css";
 
 import { TechnikaShell } from "@/components/dynamic-loading/shell";
+import { ImmersiveEffects, ClickSparkle } from "@/components/immersive-effects";
 
 const garamond = localFont({
   src: [
@@ -166,6 +167,8 @@ export default function RootLayout({
         />
       </head>
       <body className="theme-page transition-colors duration-500">
+        <ImmersiveEffects />
+        <ClickSparkle />
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>

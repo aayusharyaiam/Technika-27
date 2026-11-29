@@ -8,7 +8,14 @@ import Link from "next/link";
  */
 
 import { useEffect, useRef } from "react";
-import { motion, type Variants } from "motion/react";
+import dynamic from "next/dynamic";
+import {
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type Variants,
+} from "motion/react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -17,21 +24,17 @@ import {
   Sparkles,
 } from "lucide-react";
 import { gsap } from "@/lib/gsap";
-import { AmbientParticles, SnitchArtwork } from "./ornaments";
+import { SnitchArtwork } from "./ornaments";
 import { useMagic } from "./experience";
 import { HouseBanners } from "./house-banners";
 import ParticleLogo from "./ParticleLogo";
 import { useHouse } from "@/components/house-provider";
 import { useTechnikaShell } from "@/components/dynamic-loading/shell";
+import { useAuth } from "@/components/auth-provider";
+import { useRouter } from "next/navigation";
+import { spellBurst } from "./spell-burst";
 
-const FLOATING_CANDLES = [
-  "left-[10%] top-[22%] [animation-delay:0s]",
-  "left-[22%] top-[34%] [animation-delay:-0.8s]",
-  "left-[34%] top-[46%] [animation-delay:-1.6s]",
-  "left-[68%] top-[22%] [animation-delay:-2.4s]",
-  "left-[80%] top-[34%] [animation-delay:-3.2s]",
-  "left-[91%] top-[46%] [animation-delay:-4s]",
-] as const;
+const HeroScene = dynamic(() => import("./hero-scene"), { ssr: false });
 
 /* Motion Variants */
 const HERO_EASE = [0.16, 1, 0.3, 1] as const;
@@ -194,44 +197,76 @@ function GoldenSnitch() {
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
-  const { house: activeHouse } = useHouse();
+  const track = useRef<HTMLDivElement>(null);
+  const { house: activeHouse, setHouse } = useHouse();
+  const router = useRouter();
+  const { user } = useAuth();
   const { ready: shellReady } = useTechnikaShell();
   const house = activeHouse === "default" ? "hufflepuff" : activeHouse;
 
+  // The hero is pinned for one extra viewport: scrolling through it flies the
+  // camera through dementor fog into the castle gates before the next section.
+  const { scrollYProgress } = useScroll({
+    target: track,
+    offset: ["start start", "end end"],
+  });
+  const exit = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.4 });
+  const contentRotateX = useTransform(exit, [0, 0.5], [0, 22]);
+  const contentZ = useTransform(exit, [0, 0.5], [0, -260]);
+  const contentY = useTransform(exit, [0, 0.5], [0, -80]);
+  const contentOpacity = useTransform(exit, [0, 0.35], [1, 0]);
+  const gateGlow = useTransform(exit, [0.7, 0.9, 1], [0, 0.85, 0]);
+  const fadeOut = useTransform(exit, [0.88, 1], [0, 1]);
+
   return (
+    <div ref={track} className="relative h-[200svh]">
     <section
       ref={ref}
-      className="hero relative isolate min-h-[100svh] overflow-hidden bg-[#080808] text-zinc-100 select-none flex flex-col justify-between"
+      className="hero sticky top-0 isolate h-[100svh] min-h-[560px] overflow-hidden bg-[#05060d] text-zinc-100 select-none flex flex-col justify-between"
       aria-labelledby="hero-title"
     >
-      {/* Atmospheric Depth Layer (constant obsidian backdrop so neutrals never shift hue) */}
+      <HeroScene
+        house={activeHouse}
+        active={shellReady}
+        progress={exit}
+        eventSource={ref}
+        signedIn={Boolean(user)}
+        onSort={setHouse}
+      />
+
+      {/* Legibility veil: darker behind the copy, open over the castle and moon */}
       <div
-        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(to_bottom,rgba(8,8,10,0.75),transparent_36%,rgba(8,8,10,0.92)_100%),radial-gradient(110%_85%_at_50%_42%,transparent_42%,rgba(8,8,10,0.85)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(to_bottom,rgba(5,6,13,0.55),transparent_28%,transparent_72%,rgba(5,6,13,0.6)_100%)] max-lg:bg-[linear-gradient(to_bottom,rgba(5,6,13,0.4),transparent_25%,rgba(5,6,13,0.55)_50%,rgba(5,6,13,0.75)_100%)] lg:after:absolute lg:after:inset-0 lg:after:bg-[linear-gradient(to_right,rgba(5,6,13,0.7),rgba(5,6,13,0.35)_40%,transparent_60%)] lg:after:content-['']"
         aria-hidden="true"
       />
 
       <HouseBanners />
-      <AmbientParticles count={36} />
       <GoldenSnitch />
 
-      {/* Floating Candles */}
-      <div
-        className="floating-candles pointer-events-none absolute inset-0 z-[3]"
+      {/* Gate light, then black, handing off seamlessly to the castle scroll */}
+      <motion.div
         aria-hidden="true"
-      >
-        {FLOATING_CANDLES.map((candleClasses) => (
-          <i
-            key={candleClasses}
-            className={`absolute block h-9 w-2 animate-hx-float motion-reduce:animate-none ${candleClasses}`}
-          >
-            <span className="absolute -top-3.5 inset-x-0 mx-auto block h-3.5 w-2 animate-hx-flicker rounded-[50%_50%_50%_50%/60%_60%_40%_40%] bg-gradient-to-t from-amber-500 to-amber-100 shadow-[0_0_16px_6px_rgba(251,191,36,0.42)] motion-reduce:animate-none" />
-            <span className="block h-full w-full rounded-[2px] bg-gradient-to-b from-zinc-100/90 to-zinc-400/50" />
-          </i>
-        ))}
-      </div>
+        style={{ opacity: gateGlow }}
+        className="pointer-events-none absolute inset-0 z-[9] bg-[radial-gradient(circle_at_50%_55%,#fff1cf_0%,#ffc46b_25%,rgba(255,170,60,0.2)_60%,transparent_80%)]"
+      />
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: fadeOut }}
+        className="pointer-events-none absolute inset-0 z-[10] bg-[#080808]"
+      />
+
 
       {/* Main Responsive Split Container: Particle Logo Top (small) + Text Bottom on Mobile/Tablet, Left-Right Split on Desktop */}
-      <div className="relative z-[6] flex flex-1 items-center px-5 pb-6 pt-20 sm:px-8 sm:pb-8 sm:pt-24 lg:px-14 lg:pb-12 lg:pt-24">
+      <motion.div
+        style={{
+          rotateX: contentRotateX,
+          z: contentZ,
+          y: contentY,
+          opacity: contentOpacity,
+          transformPerspective: 1100,
+          transformOrigin: "50% 100%",
+        }}
+        className="relative z-[6] flex flex-1 items-center px-5 pb-6 pt-20 sm:px-8 sm:pb-8 sm:pt-24 lg:px-14 lg:pb-12 lg:pt-24">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-center gap-5 sm:gap-7 lg:flex-row lg:items-center lg:justify-between lg:gap-8 xl:gap-12">
           {/* Left Column on Desktop (Bottom on small screens): Editorial Typography & CTAs with Staggered Reveal */}
           <motion.div
@@ -300,6 +335,13 @@ export function Hero() {
                 >
                   <Link
                     href="/registrations"
+                    onClick={(e) => {
+                      spellBurst(e);
+                      // let modifier/middle clicks open a new tab as usual
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                      e.preventDefault();
+                      setTimeout(() => router.push("/registrations"), 380);
+                    }}
                     className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full bg-brand px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-brand-on shadow-glow-brand outline-none transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 active:bg-brand-active sm:px-7 sm:py-3.5 sm:text-[13px]"
                   >
                     <span>Register Now</span>
@@ -316,6 +358,7 @@ export function Hero() {
                 >
                   <a
                     href="#journey"
+                    onClick={spellBurst}
                     className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-100 shadow-inset backdrop-blur-xl backdrop-saturate-150 outline-none transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.09] focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 sm:px-7 sm:py-3.5 sm:text-[13px]"
                   >
                     Explore Events <BookOpen size={15} />
@@ -351,7 +394,7 @@ export function Hero() {
             </div>
           </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Bottom Scroll Cue */}
       <motion.div
@@ -375,5 +418,6 @@ export function Hero() {
         </span>
       </motion.div>
     </section>
+    </div>
   );
 }
