@@ -47,11 +47,31 @@ export async function proxy(request: NextRequest) {
   const confirmed = isEmailConfirmed(user);
   const { pathname, search } = request.nextUrl;
 
+  // A session created by a password-reset link may only be used to set a new password.
+  let isRecovery = false;
+  if (confirmed) {
+    const { data: claimsData } = await supabase.auth.getClaims();
+    isRecovery = hasRecoverySignal({
+      cookieValue: request.cookies.get(RECOVERY_COOKIE_NAME)?.value,
+      claims: claimsData?.claims as
+        | { amr?: Array<{ method?: string } | string> }
+        | undefined,
+    });
+  }
+
   const redirectTo = (path: string) => {
     const redirectResponse = NextResponse.redirect(new URL(path, request.url));
     copyCookies(response, redirectResponse);
     return redirectResponse;
   };
+
+  if (
+    isRecovery &&
+    pathname !== "/reset-password" &&
+    !pathname.startsWith("/auth/")
+  ) {
+    return redirectTo("/reset-password");
+  }
 
   // Protected authenticated pages: require a verified, signed-in Supabase user.
   if (
@@ -83,18 +103,8 @@ export async function proxy(request: NextRequest) {
 
   // /reset-password: allow unauthenticated users (request email) or users with a
   // verified recovery session; redirect normally signed-in users to /dashboard.
-  if (pathname === "/reset-password" && confirmed) {
-    const { data: claimsData } = await supabase.auth.getClaims();
-    const isRecovery = hasRecoverySignal({
-      cookieValue: request.cookies.get(RECOVERY_COOKIE_NAME)?.value,
-      claims: claimsData?.claims as
-        | { amr?: Array<{ method?: string } | string> }
-        | undefined,
-    });
-
-    if (!isRecovery) {
-      return redirectTo("/dashboard");
-    }
+  if (pathname === "/reset-password" && confirmed && !isRecovery) {
+    return redirectTo("/dashboard");
   }
 
   return response;
