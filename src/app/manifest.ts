@@ -13,8 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0f0c19",
     categories: ["education", "events", "technology"],
     icons: [
-      { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+      { src: "/logos/technika-default.svg", sizes: "any", type: "image/svg+xml" },
     ],
   };
 }

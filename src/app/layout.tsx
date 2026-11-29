@@ -86,8 +86,9 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   formatDetection: { email: false, address: false, telephone: false },
   icons: {
-    icon: [{ url: "/images/hufflepuff.png", type: "image/png" }],
-    apple: [{ url: "/images/hufflepuff.png", type: "image/png" }],
+    icon: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
+    shortcut: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
   },
   alternates: { canonical: absoluteUrl("/") },
   robots: {
@@ -147,11 +148,15 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <link rel="icon" href="/images/hufflepuff.png" type="image/png" />
+        <link
+          rel="icon"
+          href="/logos/technika-default.svg"
+          type="image/svg+xml"
+        />
         <link
           rel="apple-touch-icon"
-          href="/images/hufflepuff.png"
-          type="image/png"
+          href="/logos/technika-default.svg"
+          type="image/svg+xml"
         />
         <script
           id="restore-house-theme"

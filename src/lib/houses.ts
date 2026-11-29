@@ -74,16 +74,16 @@ export function houseLogoFor(house: House): string {
   return houseLogoPaths[house];
 }
 
-const HUFFLEPUFF_ICON = "/images/hufflepuff.png";
+const DEFAULT_FAVICON = "/logos/technika-default.svg";
 
-/** Favicon is always Hufflepuff across the site. */
+/** Favicon is always the default Technika logo across the site. */
 export function houseIconFor(): string {
-  return HUFFLEPUFF_ICON;
+  return DEFAULT_FAVICON;
 }
 
-/** Apple touch icon is always Hufflepuff across the site. */
+/** Apple touch icon is always the default Technika logo across the site. */
 export function houseAppleIconFor(): string {
-  return HUFFLEPUFF_ICON;
+  return DEFAULT_FAVICON;
 }
 
 export function isHouse(value: unknown): value is House {

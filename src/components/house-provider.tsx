@@ -14,6 +14,7 @@ import {
   themeAttributeForHouse,
   type House,
 } from "@/lib/houses";
+import { ScrollBar } from "./ScrollBar";
 
 const CHANGE_EVENT = "technika:house-changed";
 let memoryHouse: House | null = null;
@@ -79,6 +80,7 @@ export function HouseProvider({
     <HouseContext.Provider
       value={{ house, theme: houseThemes[house], setHouse }}
     >
+      <ScrollBar />
       {children}
     </HouseContext.Provider>
   );

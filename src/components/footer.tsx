@@ -176,7 +176,7 @@ export function Footer() {
                     TECHNIKA
                   </span>
                   <b className="font-orbiter text-xs font-semibold tracking-[0.22em] text-zinc-200">
-                    2K26
+                    2K27
                   </b>
                 </span>
                 <small className="font-orbiter mt-1 text-[0.65rem] uppercase tracking-[0.22em] text-zinc-400">

@@ -359,6 +359,15 @@ export const publicityTeam: CoreMember[] = [
 // PRESS & MEDIA TEAM
 export const pressMediaTeam: CoreMember[] = [
   {
+    image: "https://i.ibb.co/Y7MDZCvt/Avi-Singh.webp",
+    title: "Avi Singh",
+    subtitle: "HEAD",
+    handle: "@avi.singh6451",
+    borderColor: "#00BCD4",
+    gradient: "linear-gradient(145deg, #00BCD4, #FF5722)",
+    url: "https://www.instagram.com/avi.singh6451?cnvx=YXJwYzRlNWticjFz",
+  },
+  {
     image: "https://i.ibb.co/q3WdkSZ6/Snigddha.jpg",
     title: "Snigddha",
     subtitle: "CO-HEAD",
@@ -380,6 +389,15 @@ export const pressMediaTeam: CoreMember[] = [
 
 // LOGISTICS TEAM
 export const logisticsTeam: CoreMember[] = [
+  {
+    image: "https://i.ibb.co/h0djZbK/Ashish-Singh.webp",
+    title: "Ashish Singh",
+    subtitle: "HEAD",
+    handle: "@as_h_ish",
+    borderColor: "#009688",
+    gradient: "linear-gradient(145deg, #009688, #8BC34A)",
+    url: "https://www.instagram.com/as_h_ish/",
+  },
   {
     image: "https://i.ibb.co/39wLQfJg/Priyanshu-Kumar.png",
     title: "Priyanshu",
