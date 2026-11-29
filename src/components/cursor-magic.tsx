@@ -15,7 +15,7 @@ interface Particle {
 export function CursorMagic() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particles = useRef<Particle[]>([]);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number | undefined>(undefined);
   const lastSpawn = useRef(0);
   const [enabled, setEnabled] = useState(false);
 
