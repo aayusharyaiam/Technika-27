@@ -7,7 +7,7 @@ import Link from "next/link";
  * interactive house-themed ParticleLogo showcase on the right (bottom on mobile).
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   motion,
@@ -202,6 +202,21 @@ export function Hero() {
   const router = useRouter();
   const { user } = useAuth();
   const { ready: shellReady } = useTechnikaShell();
+
+  // Load the heavy three.js scene only after the page is usable, so text & buttons appear first.
+  const [sceneReady, setSceneReady] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const start = () => {
+      timer = window.setTimeout(() => setSceneReady(true), 2000);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      window.removeEventListener("load", start);
+      clearTimeout(timer);
+    };
+  }, []);
   const house = activeHouse === "default" ? "hufflepuff" : activeHouse;
 
   // The hero is pinned for one extra viewport: scrolling through it flies the
@@ -225,14 +240,16 @@ export function Hero() {
       className="hero sticky top-0 isolate h-[100svh] min-h-[560px] overflow-hidden bg-[#05060d] text-zinc-100 select-none flex flex-col justify-between"
       aria-labelledby="hero-title"
     >
-      <HeroScene
-        house={activeHouse}
-        active={shellReady}
-        progress={exit}
-        eventSource={ref}
-        signedIn={Boolean(user)}
-        onSort={setHouse}
-      />
+      {sceneReady && (
+        <HeroScene
+          house={activeHouse}
+          active={shellReady}
+          progress={exit}
+          eventSource={ref}
+          signedIn={Boolean(user)}
+          onSort={setHouse}
+        />
+      )}
 
       {/* Legibility veil: darker behind the copy, open over the castle and moon */}
       <div
@@ -386,7 +403,6 @@ export function Hero() {
               <ParticleLogo
                 src={`/images/${house}.png`}
                 dotSize={1.15}
-                particles={14000}
                 background="transparent"
                 active={shellReady}
                 ariaLabel={`${house} interactive particle crest`}
