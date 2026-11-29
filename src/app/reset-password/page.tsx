@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SignupExperience, SignupLoading } from "@/components/signup-experience";
+import {
+  SignupExperience,
+  SignupLoading,
+} from "@/components/signup-experience";
 import {
   hasRecoverySignal,
   isEmailConfirmed,

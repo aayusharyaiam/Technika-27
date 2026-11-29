@@ -49,13 +49,13 @@ export default function ContactPage() {
               Dear <em>future wizard,</em>
             </h2>
             <p>
-              Our owlery is now open! Use the form above to send us your enquiry,
-              and we&apos;ll get back to you as soon as possible.
+              Our owlery is now open! Use the form above to send us your
+              enquiry, and we&apos;ll get back to you as soon as possible.
             </p>
             <p>
-              Whether you&apos;re looking for a place in the tournament, planning
-              your college&apos;s grand arrival, or dreaming of a partnership — we
-              can&apos;t wait to hear from you.
+              Whether you&apos;re looking for a place in the tournament,
+              planning your college&apos;s grand arrival, or dreaming of a
+              partnership — we can&apos;t wait to hear from you.
             </p>
             <Divider />
             <div className="letter-signoff">

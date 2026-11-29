@@ -21,13 +21,13 @@ export interface CoreSection {
 // GENERAL SECRETARY
 export const generalSecretaryTeam: CoreMember[] = [
   {
-    image: "",
-    title: "",
+    image: "https://i.ibb.co/4Gkhw8B/Ashutosh-Kumar.webp",
+    title: "Ashutosh Kumar",
     subtitle: "GENERAL SECRETARY",
-    handle: "",
+    handle: "@sharmashutosh01",
     borderColor: "#FFD700",
     gradient: "linear-gradient(145deg, #FFD700, #FF6B6B)",
-    url: "",
+    url: "https://www.instagram.com/sharmashutosh01",
   },
 ];
 
@@ -64,7 +64,7 @@ export const webDesignTeam: CoreMember[] = [
     image: "https://i.ibb.co/p6bd49cK/Krishna-Kant-Jha.png",
     title: "Krishankant Jha",
     subtitle: "CO-HEAD",
-    handle: "Instagram",
+    handle: "@thek.krisshhh",
     borderColor: "#45B7D1",
     gradient: "linear-gradient(145deg, #45B7D1, #96E6A1)",
     url: "https://www.instagram.com/thek.krisshhh/?hl=en",
@@ -140,6 +140,15 @@ export const designDecorTeam: CoreMember[] = [
     gradient: "linear-gradient(145deg, #E74C3C, #F1C40F)",
     url: "https://www.instagram.com/sam_061128/",
   },
+  {
+    image: "https://i.ibb.co/jkFvzMkV/Aman-Kumar-Kushwaha.webp",
+    title: "Aman Kumar Kushwaha",
+    subtitle: "CO-HEAD",
+    handle: "@aman_ff60",
+    borderColor: "#E74C3C",
+    gradient: "linear-gradient(145deg, #E74C3C, #F1C40F)",
+    url: "https://www.instagram.com/aman_ff60?hvrq=MXJ4NHd5MGZxc2ZlYg==",
+  },
 ];
 
 // DESIGN & DRAFTING TEAM
@@ -181,7 +190,7 @@ export const designDraftingTeam: CoreMember[] = [
     url: "https://www.instagram.com/utkarshhz.exe/",
   },
   {
-    image: "https://i.ibb.co/C3RrNYFg/Deep-Anchal.png",
+    image: "https://i.ibb.co/XZD1ZtTd/Deep-Anchal.webp",
     title: "Deep Anchal",
     subtitle: "CO-HEAD",
     handle: "@anchalxd33p",
@@ -189,10 +198,28 @@ export const designDraftingTeam: CoreMember[] = [
     gradient: "linear-gradient(145deg, #E67E22, #E91E63)",
     url: "https://www.instagram.com/anchalxd33p/",
   },
+  {
+    image: "https://i.ibb.co/Q37hkZZk/Insha-Karim.webp",
+    title: "Insha Karim",
+    subtitle: "CO-HEAD",
+    handle: "@_in_sha__07",
+    borderColor: "#E67E22",
+    gradient: "linear-gradient(145deg, #E67E22, #E91E63)",
+    url: "https://www.instagram.com/_in_sha__07?avpt=Ym9zenRsaWlpeTNv",
+  },
 ];
 
 // EVENT MANAGEMENT TEAM
 export const eventManagementTeam: CoreMember[] = [
+  {
+    image: "https://i.ibb.co/RkYPgXd2/Kanishka-Jain.webp",
+    title: "Kanishka Jain",
+    subtitle: "HEAD",
+    handle: "@kanishk4._.jain",
+    borderColor: "#2ECC71",
+    gradient: "linear-gradient(145deg, #2ECC71, #E67E22)",
+    url: "https://www.instagram.com/kanishk4._.jain?jplx=ZnBydnYzZm9vM3dl",
+  },
   {
     image: "https://i.ibb.co/h1nSJL3C/Suryansh-Garg.jpg",
     title: "Suryansh Garg",
@@ -220,6 +247,24 @@ export const eventManagementTeam: CoreMember[] = [
     gradient: "linear-gradient(145deg, #FF9800, #4CAF50)",
     url: "https://www.instagram.com/prranjal_17/",
   },
+  {
+    image: "https://i.ibb.co/RGB50Sdh/sanidhya-singh.webp",
+    title: "Sanidhya Singh",
+    subtitle: "CO-HEAD",
+    handle: "LinkedIn",
+    borderColor: "#607D8B",
+    gradient: "linear-gradient(145deg, #607D8B, #3F51B5)",
+    url: "https://www.linkedin.com/in/sanidhya-singh-5929b5373",
+  },
+  {
+    image: "https://i.ibb.co/cc9x7Cnd/Sawai-Soni.webp",
+    title: "Sawai Soni",
+    subtitle: "CO-HEAD",
+    handle: "@sawai_soni_2121",
+    borderColor: "#607D8B",
+    gradient: "linear-gradient(145deg, #607D8B, #3F51B5)",
+    url: "https://www.instagram.com/sawai_soni_2121?dmpr=dGQyODVqMGh1dzNn",
+  },
 ];
 
 // VENUE MANAGEMENT TEAM
@@ -241,16 +286,6 @@ export const venueManagementTeam: CoreMember[] = [
     borderColor: "#4CAF50",
     gradient: "linear-gradient(145deg, #4CAF50, #795548)",
     url: "https://www.instagram.com/nishant_qverse/",
-  },
-  {
-    image:
-      "https://i.ibb.co/8Dh4XnxN/Whats-App-Image-2026-11-27-at-2-51-20-PM-1.jpg",
-    title: "Sanidhya Singh",
-    subtitle: "CO-HEAD",
-    handle: "LinkedIn",
-    borderColor: "#607D8B",
-    gradient: "linear-gradient(145deg, #607D8B, #3F51B5)",
-    url: "https://www.linkedin.com/in/sanidhya-singh-5929b5373",
   },
   {
     image: "https://i.ibb.co/prZvDhL5/Shashish-Kumar.jpg",
@@ -439,6 +474,24 @@ export const culturalManagementTeam: CoreMember[] = [
 // SPONSORSHIP TEAM
 export const sponsorshipTeam: CoreMember[] = [
   {
+    image: "https://i.ibb.co/SX1xhHGp/Md-Asad-Khan.webp",
+    title: "Md Asad Khan",
+    subtitle: "HEAD",
+    handle: "@asaddkha.nn",
+    borderColor: "#96E6A1",
+    gradient: "linear-gradient(145deg, #96E6A1, #F39C12)",
+    url: "https://www.instagram.com/asaddkha.nn?bqrl=dnQwb3VvMWpsMzZ6",
+  },
+  {
+    image: "https://i.ibb.co/0V8h2xJj/Abhishek-Singh-Rathore.webp",
+    title: "Abhishek Singh Rathore",
+    subtitle: "HEAD",
+    handle: "@abhishek.rxthore",
+    borderColor: "#96E6A1",
+    gradient: "linear-gradient(145deg, #96E6A1, #F39C12)",
+    url: "https://www.instagram.com/abhishek.rxthore?knvt=MXZkemhzdHViMDVnYw%3D%3D&utm_source=qr",
+  },
+  {
     image: "https://i.ibb.co/fz6WjvT9/Anwesha-Ranjan.jpg",
     title: "Anwesha Ranjan",
     subtitle: "CO-HEAD",
@@ -448,7 +501,7 @@ export const sponsorshipTeam: CoreMember[] = [
     url: "https://www.instagram.com/_simplyanwesha/",
   },
   {
-    image: "https://i.ibb.co/W48xS2Fn/Siddique-Anwar.jpg",
+    image: "https://i.ibb.co/hJqBYjr5/Siddique-Anwar.webp",
     title: "Md Siddique Anwar",
     subtitle: "CO-HEAD",
     handle: "@moh4mmad.26",
@@ -457,26 +510,26 @@ export const sponsorshipTeam: CoreMember[] = [
     url: "https://www.instagram.com/moh4mmad.26/",
   },
   {
-    image: "https://i.ibb.co/ZR8XFQd3/Aman-Arya.jpg",
-    title: "Aman Arya",
+    image: "https://i.ibb.co/MDmk8Gn9/Prathamesh.webp",
+    title: "Prathamesh",
     subtitle: "CO-HEAD",
-    handle: "@_arya_aman_",
+    handle: "@prathamxhh",
     borderColor: "#2C3E50",
     gradient: "linear-gradient(145deg, #2C3E50, #9B59B6)",
-    url: "https://www.instagram.com/_arya_aman_/",
+    url: "https://www.instagram.com/prathamxhh?gwpx=MXc4emFtb3R3MTFtdg==",
   },
 ];
 
 // SOCIAL MEDIA TEAM
 export const socialMediaTeam: CoreMember[] = [
   {
-    image: "https://i.ibb.co/Lhsh5Vvp/Anshu-Priya.jpg",
-    title: "Anshu Priya",
+    image: "https://i.ibb.co/395sS3jx/Aayat-Fatima.webp",
+    title: "Aayat Fatima",
     subtitle: "HEAD",
-    handle: "@_.official.honey",
+    handle: "@aayatfatimaa6",
     borderColor: "#1ABC9C",
     gradient: "linear-gradient(145deg, #1ABC9C, #2C3E50)",
-    url: "https://www.instagram.com/_.official.honey/",
+    url: "https://www.instagram.com/aayatfatimaa6/",
   },
   {
     image: "https://i.ibb.co/G4HTPRHQ/Ayush-Ranjan.jpg",
@@ -517,6 +570,15 @@ export const hospitalityTeam: CoreMember[] = [
     borderColor: "#F1C40F",
     gradient: "linear-gradient(145deg, #F1C40F, #2ECC71)",
     url: "https://www.instagram.com/panditashish264/",
+  },
+  {
+    image: "https://i.ibb.co/whMZ2xGb/Yash-Kumar-Sinha.webp",
+    title: "Yash Kumar Sinha",
+    subtitle: "CO-HEAD",
+    handle: "@yashsinha440",
+    borderColor: "#F1C40F",
+    gradient: "linear-gradient(145deg, #F1C40F, #2ECC71)",
+    url: "https://www.instagram.com/yashsinha440?avpt=MXZzZ2RjYWlvMHZzNA==",
   },
 ];
 

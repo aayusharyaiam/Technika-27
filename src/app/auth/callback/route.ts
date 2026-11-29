@@ -137,7 +137,8 @@ export async function GET(request: NextRequest) {
       metaText(meta.name) ||
       user.email?.split("@")[0] ||
       "Wizard";
-    const college = metaText(existingProfile?.college) || metaText(meta.college);
+    const college =
+      metaText(existingProfile?.college) || metaText(meta.college);
     const phone = metaText(existingProfile?.phone) || metaText(meta.phone);
     const preservedHouse =
       houseFromValue(existingProfile?.house) || houseFromValue(meta.house);

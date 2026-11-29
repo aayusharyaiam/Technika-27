@@ -1,11 +1,10 @@
-import { useMemo, useRef, type RefObject } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import { AdditiveBlending, MathUtils, type Group, type PointLight } from "three";
 import { houseLogoFor } from "@/lib/houses";
 import { type SceneProps } from "@/lib/common-room/config";
 import type { ObjectId } from "@/lib/common-room/types";
-import { explorationView } from "@/lib/common-room/camera";
 import { InteractiveObject } from "./interactive-object";
 import { roomObjects } from "@/lib/common-room/content";
 import { Arch, Box, Blocks, Motes, Orb, Lantern, archShape, useMaterials, type Block } from "./scenes/scene-primitives";
@@ -115,25 +114,4 @@ export function RoomObjects({ house, quality, motion, hovered, selected, disable
     {id === "profile" && <Chest motion={motion} open={selected === id} hovered={hovered === id} />}
     {id === "secret" && <SecretDoor motion={motion} open={selected === id} hovered={hovered === id} />}
   </InteractiveObject>)}</>;
-}
-
-export function EntranceDoor({ house, progress }: { house: SceneProps["house"]; progress: RefObject<{ value: number }> }) {
-  const size = useThree((state) => state.size); const left = useRef<Group>(null); const right = useRef<Group>(null);
-  const z = explorationView(house, size.width / size.height).position[2] + 3;
-  const { materials } = useMaterials();
-  useFrame(() => { const t = Math.max(0, Math.min(1, (progress.current.value - .06) / .35)); const angle = t * t * (3 - 2 * t) * 1.53; if (left.current) left.current.rotation.y = angle; if (right.current) right.current.rotation.y = -angle; });
-  return <group position={[0, 0, z]}>
-    {house === "hufflepuff" ? <>
-      <mesh position={[0, 3.7, .05]} material={materials.wood}><torusGeometry args={[3.8, .25, 10, 64]} /></mesh>
-      <group ref={left} position={[-3.7, 3.7, 0]}><mesh position={[3.7, 0, 0]} rotation-x={Math.PI / 2} material={materials.wood}><cylinderGeometry args={[3.7, 3.7, .16, 64]} /></mesh><Orb at={[5.9, 0, .15]} scale={[.13, .13, .09]} /></group>
-    </> : <>
-      <Arch width={7.7} height={8.1} thickness={.3} depth={.4} material={house === "ravenclaw" ? "metal" : "trim"} />
-      {[-1, 1].map((s) => <group key={s} ref={s === -1 ? left : right} position={[s * 3.6, 0, .05]}><group position={[-s * 1.8, 0, 0]}>
-        <Box at={[0, 3.7, 0]} size={[3.59, 7.4, .24]} material="wood" />
-        {[1.1, 3.7, 6.3].map((y) => <group key={y}><Box at={[0, y, .14]} size={[2.95, 2.03, .1]} material="fabric" /><Box at={[0, y, .22]} size={[2.67, 1.8, .08]} material="wood" /></group>)}
-        <Box at={[-s * 1.45, 3.5, .26]} size={[.07, 1.1, .08]} material="metal" />
-        <mesh position={[0, 3.7, .25]} material={materials.metal}><torusGeometry args={[.58, .055, 8, 40]} /></mesh>
-      </group></group>)}
-    </>}
-  </group>;
 }

@@ -51,12 +51,11 @@ export const NAV_ROUTES: NavRoute[] = [
         href: "/devs",
         description: "The site crew",
       },
-      {
-        label: "Alumni",
-        href: "/alumni",
-        description: "Reunions and the network",
-      },
     ],
+  },
+  {
+    label: "Alumni",
+    href: "/alumni",
   },
   { label: "Contact", href: "/contact" },
 ];

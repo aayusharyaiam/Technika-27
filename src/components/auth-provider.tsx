@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // If no house is assigned, assign one randomly on first login
         if (data && !data.house) {
           const { house: assignedHouse } = await assignHouseIfUnassigned(
-            value.id
+            value.id,
           );
           if (assignedHouse) return assignedHouse;
         }
@@ -96,7 +96,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(true);
       const house = await resolveHouse(verifiedUser).catch(
-        () => houseFromValue(verifiedUser.user_metadata?.house) || ("default" as const),
+        () =>
+          houseFromValue(verifiedUser.user_metadata?.house) ||
+          ("default" as const),
       );
       if (!active || currentRequest !== requestId) return;
       setHouse(house);
@@ -111,12 +113,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const { data: { subscription } } = client.auth.onAuthStateChange(
-      (_event, session) => {
-        // Let Supabase finish its auth callback before making the profile query.
-        window.setTimeout(() => void apply(session?.user || null), 0);
-      }
-    );
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      // Let Supabase finish its auth callback before making the profile query.
+      window.setTimeout(() => void apply(session?.user || null), 0);
+    });
 
     void client.auth
       .getUser()

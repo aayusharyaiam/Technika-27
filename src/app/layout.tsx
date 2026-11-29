@@ -18,14 +18,10 @@ import { HouseProvider } from "@/components/house-provider";
 import { RegistrationArrivalProvider } from "@/components/registration-arrival";
 import { AuthProvider } from "@/components/auth-provider";
 import SmoothScroll from "@/components/SmoothScroll";
-import {
-  houseBootScript,
-  themeAttributeForHouse,
-} from "@/lib/houses";
+import { houseBootScript, themeAttributeForHouse } from "@/lib/houses";
 import "lenis/dist/lenis.css";
 import "./main.css";
 
-import { Outfit } from "next/font/google";
 import { TechnikaShell } from "@/components/dynamic-loading/shell";
 
 const garamond = localFont({
@@ -61,13 +57,6 @@ const tasaOrbiter = localFont({
   variable: "--font-tasa-orbiter",
   display: "swap",
   weight: "400",
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-brand",
-  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -154,12 +143,16 @@ export default function RootLayout({
       lang="en"
       data-house={theme}
       data-theme={themeAttributeForHouse(theme)}
-      className={`${garamond.variable} ${outfit.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable}`}
+      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable}`}
       suppressHydrationWarning
     >
       <head>
         <link rel="icon" href="/images/hufflepuff.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/images/hufflepuff.png" type="image/png" />
+        <link
+          rel="apple-touch-icon"
+          href="/images/hufflepuff.png"
+          type="image/png"
+        />
         <script
           id="restore-house-theme"
           dangerouslySetInnerHTML={{

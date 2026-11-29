@@ -40,52 +40,52 @@ const SHAPES = [
  * Inside the loader, each shape's outline is drawn in the house gradient and
  * then the fill fades in (see technika.css).
  */
-export function TechnikaMark({ className = "" }: { className?: string }) {
-  const { house } = useHouse();
-  const palette = getLogoPalette(house);
-  const gradientId = `tk-grad-${useId().replace(/:/g, "")}`;
-  const stop = (color: string) => ({
-    stopColor: color,
-    transition: "stop-color 500ms ease",
-  });
+// export function TechnikaMark({ className = "" }: { className?: string }) {
+//   const { house } = useHouse();
+//   const palette = getLogoPalette(house);
+//   const gradientId = `tk-grad-${useId().replace(/:/g, "")}`;
+//   const stop = (color: string) => ({
+//     stopColor: color,
+//     transition: "stop-color 500ms ease",
+//   });
 
-  return (
-    <svg
-      viewBox={VIEWBOX}
-      aria-hidden="true"
-      focusable="false"
-      className={`overflow-visible ${className}`}
-    >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="131"
-          x2="0"
-          y2="1053"
-        >
-          <stop offset="0" style={stop(palette.top)} />
-          <stop offset="0.5" style={stop(palette.mid)} />
-          <stop offset="1" style={stop(palette.bottom)} />
-        </linearGradient>
-      </defs>
-      {SHAPES.map(({ d, len, delay }) => (
-        <path
-          key={d}
-          d={d}
-          className="tk-shape"
-          style={{ "--tk-len": len, "--tk-delay": delay } as CSSProperties}
-          fill={`url(#${gradientId})`}
-          stroke={`url(#${gradientId})`}
-          strokeOpacity={0}
-          strokeWidth={18}
-          strokeLinejoin="round"
-        />
-      ))}
-    </svg>
-  );
-}
+//   return (
+//     <svg
+//       viewBox={VIEWBOX}
+//       aria-hidden="true"
+//       focusable="false"
+//       className={`overflow-visible ${className}`}
+//     >
+//       <defs>
+//         <linearGradient
+//           id={gradientId}
+//           gradientUnits="userSpaceOnUse"
+//           x1="0"
+//           y1="131"
+//           x2="0"
+//           y2="1053"
+//         >
+//           <stop offset="0" style={stop(palette.top)} />
+//           <stop offset="0.5" style={stop(palette.mid)} />
+//           <stop offset="1" style={stop(palette.bottom)} />
+//         </linearGradient>
+//       </defs>
+//       {SHAPES.map(({ d, len, delay }) => (
+//         <path
+//           key={d}
+//           d={d}
+//           className="tk-shape"
+//           style={{ "--tk-len": len, "--tk-delay": delay } as CSSProperties}
+//           fill={`url(#${gradientId})`}
+//           stroke={`url(#${gradientId})`}
+//           strokeOpacity={0}
+//           strokeWidth={18}
+//           strokeLinejoin="round"
+//         />
+//       ))}
+//     </svg>
+//   );
+// }
 
 const useIsoLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -171,7 +171,7 @@ export function TechnikaBrand({
     <span
       className={`tk-brand inline-flex items-center whitespace-nowrap leading-none ${className}`}
     >
-      <TechnikaMark className="tk-mark w-auto shrink-0" />
+      {/* <TechnikaMark className="tk-mark w-auto shrink-0" /> */}
       <Wordmark intro={intro} />
     </span>
   );

@@ -5,12 +5,12 @@ export type Quality = "low" | "medium" | "high";
 export type SceneProps = { house: AssignedHouse; quality: Quality; motion: boolean };
 export type ObjectPlacement = { position: Vec3; rotationY: number; focusPosition: Vec3; focusTarget: Vec3 };
 export type RoomPalette = { stone: string; trim: string; wood: string; metal: string; fabric: string; floor: string; light: string; fog: string };
-export type HouseRoomConfig = { camera: { position: Vec3; target: Vec3; fov: number; entrancePosition: Vec3 }; palette: RoomPalette; objects: Record<ObjectId, ObjectPlacement> };
+export type HouseRoomConfig = { camera: { position: Vec3; target: Vec3; fov: number }; palette: RoomPalette; objects: Record<ObjectId, ObjectPlacement> };
 
 const placement = (position: Vec3, rotationY: number, focusPosition: Vec3, focusTarget: Vec3): ObjectPlacement => ({ position, rotationY, focusPosition, focusTarget });
 export const roomConfigs: Record<AssignedHouse, HouseRoomConfig> = {
   slytherin: {
-    camera: { position: [0, 3.7, 13], target: [0, 2.5, -3], fov: 49, entrancePosition: [0, 3.2, 20] },
+    camera: { position: [0, 3.7, 13], target: [0, 2.5, -3], fov: 49 },
     palette: { stone: "#586761", trim: "#8c9b8e", wood: "#382c20", metal: "#a5b6aa", fabric: "#214b3d", floor: "#3e514a", light: "#afd9bf", fog: "#0b211d" },
     objects: {
       archives: placement([-5.6, 0, -3.8], .16, [-3.6, 2.7, 3.8], [-5.6, 2.1, -3.8]),
@@ -21,7 +21,7 @@ export const roomConfigs: Record<AssignedHouse, HouseRoomConfig> = {
     },
   },
   gryffindor: {
-    camera: { position: [0, 3.9, 13.5], target: [0, 2.6, -3.4], fov: 49, entrancePosition: [0, 3.2, 20.5] },
+    camera: { position: [0, 3.9, 13.5], target: [0, 2.6, -3.4], fov: 49 },
     palette: { stone: "#887b66", trim: "#baa180", wood: "#503523", metal: "#b18d4b", fabric: "#762b33", floor: "#76543a", light: "#ffc180", fog: "#2a1710" },
     objects: {
       archives: placement([0, 0, -5.8], 0, [.5, 2.7, 3.5], [0, 2.3, -5.8]),
@@ -32,7 +32,7 @@ export const roomConfigs: Record<AssignedHouse, HouseRoomConfig> = {
     },
   },
   ravenclaw: {
-    camera: { position: [0, 4.1, 13.5], target: [0, 3, -3.5], fov: 51, entrancePosition: [0, 3.3, 20.5] },
+    camera: { position: [0, 4.1, 13.5], target: [0, 3, -3.5], fov: 51 },
     palette: { stone: "#596b82", trim: "#a9b3bc", wood: "#403b35", metal: "#b39865", fabric: "#294467", floor: "#53637b", light: "#c5d9ff", fog: "#101c36" },
     objects: {
       archives: placement([-5.7, 0, -3.2], .18, [-3.5, 3, 4], [-5.7, 2.2, -3.2]),
@@ -43,7 +43,7 @@ export const roomConfigs: Record<AssignedHouse, HouseRoomConfig> = {
     },
   },
   hufflepuff: {
-    camera: { position: [0, 3.1, 12], target: [0, 1.9, -3], fov: 50, entrancePosition: [0, 2.8, 19] },
+    camera: { position: [0, 3.1, 12], target: [0, 1.9, -3], fov: 50 },
     palette: { stone: "#9c8c68", trim: "#c8b18c", wood: "#826039", metal: "#b9904c", fabric: "#b29b4e", floor: "#8e714d", light: "#ffe5ab", fog: "#2b2b19" },
     objects: {
       archives: placement([-5.3, 0, -3.1], .15, [-3.5, 2.6, 4], [-5.3, 2, -3.1]),

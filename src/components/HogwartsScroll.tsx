@@ -1,20 +1,31 @@
 "use client";
 
+/**
+ * HogwartsScroll – sticky canvas image-sequence.
+ *
+ * How it stays smooth (phones included):
+ *  • Frames are fetched once as compressed blobs and decoded with
+ *    createImageBitmap(), cropped + resized to the exact canvas size. Decoding
+ *    happens off the main thread and drawing is a 1:1 blit – no decode or
+ *    scaling inside drawImage().
+ *  • Only a window of decoded frames around the scroll position is kept in RAM
+ *    (budget in config.ts); everything else is evicted. 234 full-size <img>
+ *    elements (the old approach) can't stay decoded on a phone.
+ *  • The canvas is sized to what is actually visible (on portrait phones that
+ *    is just the strip the image occupies) and never re-allocated when the
+ *    mobile URL bar shows/hides.
+ *  • One scroll-driven rAF loop (no springs, no React state per frame) updates
+ *    the canvas and every overlay. It sleeps when nothing is changing.
+ *  • No animated blur/drop-shadow/box-shadow on big layers while scrolling.
+ */
+
 import Link from "next/link";
 import React, {
-  useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  motion,
-  useMotionValueEvent,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
 import {
   ArrowUpRight,
   Award,
@@ -27,189 +38,576 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { CDN_BASE_URL, FRAME_CONFIG, ANIMATION_CONFIG } from "@/lib/config";
+import {
+  CDN_BASE_URL,
+  CDN_BASE_URL_MOBILE,
+  FRAME_CONFIG,
+  ANIMATION_CONFIG,
+} from "@/lib/config";
 import { setHomeIntroCompleted } from "@/lib/intro-state";
 import { useMagic } from "@/components/experience";
-import { MobileHogwartsJourney } from "@/components/mobile-hogwarts-journey";
 
 const {
   COUNT: FRAME_COUNT,
-  DPR_LIMIT,
   START_FRAME = 0,
   END_FRAME = FRAME_COUNT - 1,
+  DPR_LIMIT,
+  MOBILE_DPR_LIMIT,
+  MAX_CANVAS_PIXELS,
+  MOBILE_MAX_CANVAS_PIXELS,
+  MOBILE_FRAME_STEP,
+  DECODED_MEMORY_MB,
+  MOBILE_DECODED_MEMORY_MB,
 } = FRAME_CONFIG;
-const { LERP_FACTOR, LERP_THRESHOLD, SPRING: SPRING_CONFIG } = ANIMATION_CONFIG;
+const { SMOOTHING_RATE } = ANIMATION_CONFIG;
+
+/* ───────────────────────── small helpers ───────────────────────── */
 
 function pad4(n: number): string {
   return String(n).padStart(4, "0");
 }
 
-function getFrameSrc(i: number): string {
-  const base = CDN_BASE_URL.replace(/\/+$/, "");
-  const normalizedBase =
-    base.startsWith("http") || base.startsWith("/") ? base : `/${base}`;
-  return `${normalizedBase}/${pad4(i + 1)}.webp`;
+function normalizeBase(raw: string): string {
+  const base = raw.replace(/\/+$/, "");
+  return base.startsWith("http") || base.startsWith("/") ? base : `/${base}`;
 }
 
-function calculateCoverFit(
-  canvasWidth: number,
-  canvasHeight: number,
-  imageWidth: number,
-  imageHeight: number,
-  dpr: number,
-) {
-  const cw = canvasWidth / dpr;
-  const ch = canvasHeight / dpr;
-  const canvasAR = cw / ch;
-  const imgAR = imageWidth / imageHeight;
-
-  let dw: number;
-  let dh: number;
-
-  // Portrait/mobile view: fit 100% width and maintain the landscape aspect ratio
-  if (cw < ch || canvasAR > imgAR) {
-    dw = cw;
-    dh = cw / imgAR;
-  } else {
-    dh = ch;
-    dw = ch * imgAR;
-  }
-
-  const x = Math.floor((cw - dw) / 2);
-  const y = Math.floor((ch - dh) / 2);
-
-  return { width: Math.ceil(dw), height: Math.ceil(dh), x, y };
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function drawImageToCanvas(
-  ctx: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-  img: HTMLImageElement | undefined,
-  dprLimit: number,
-) {
-  const dpr = Math.min(window.devicePixelRatio || 1, dprLimit);
-  const cw = canvas.width / dpr;
-  const ch = canvas.height / dpr;
-
-  ctx.fillStyle = "#080808";
-  ctx.fillRect(0, 0, cw, ch);
-
-  if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) {
-    return;
-  }
-
-  const fit = calculateCoverFit(
-    canvas.width,
-    canvas.height,
-    img.naturalWidth,
-    img.naturalHeight,
-    dpr,
-  );
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "medium";
-  ctx.drawImage(img, fit.x, fit.y, fit.width, fit.height);
+/** Piecewise-linear mapping, clamped at both ends (same as Motion's useTransform). */
+function interp(
+  x: number,
+  xs: readonly number[],
+  ys: readonly number[],
+): number {
+  const last = xs.length - 1;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[last]) return ys[last];
+  let i = 1;
+  while (x > xs[i]) i++;
+  const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  return ys[i - 1] + (ys[i] - ys[i - 1]) * t;
 }
 
-const inFlightFrames = new Map<number, Promise<HTMLImageElement | undefined>>();
+/** Direct style writes that skip the DOM when the value hasn't changed. */
+type StyleProp =
+  | "opacity"
+  | "transform"
+  | "filter"
+  | "visibility"
+  | "pointer-events"
+  | "border-radius"
+  | "box-shadow";
 
-function preloadFrame(
-  i: number,
-  imagesRef: React.MutableRefObject<(HTMLImageElement | undefined)[]>,
-): Promise<HTMLImageElement | undefined> {
-  const safeIndex = Math.max(0, Math.min(FRAME_COUNT - 1, i));
-  const existing = imagesRef.current[safeIndex];
-  if (existing && existing.complete && existing.naturalWidth > 0) {
-    return Promise.resolve(existing);
+const styleCache = new WeakMap<
+  HTMLElement,
+  Partial<Record<StyleProp, string>>
+>();
+
+function write(
+  el: HTMLElement | null | undefined,
+  prop: StyleProp,
+  value: string,
+): void {
+  if (!el) return;
+  let cache = styleCache.get(el);
+  if (!cache) {
+    cache = {};
+    styleCache.set(el, cache);
+  }
+  if (cache[prop] === value) return;
+  cache[prop] = value;
+  el.style.setProperty(prop, value);
+}
+
+/* ───────────────────────── device profile ───────────────────────── */
+
+interface Profile {
+  mobile: boolean;
+  step: number;
+  dprCap: number;
+  maxPixels: number;
+  memoryBytes: number;
+  fetchConcurrency: number;
+  decodeConcurrency: number;
+  smoothing: number;
+  cardEffect: boolean;
+}
+
+function getProfile(): Profile {
+  const MB = 1024 * 1024;
+  const mobile = window.matchMedia(
+    "(max-width: 767px), (pointer: coarse)",
+  ).matches;
+
+  if (mobile) {
+    const deviceMemory =
+      (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+    const budgetMb =
+      deviceMemory <= 2
+        ? MOBILE_DECODED_MEMORY_MB / 2
+        : MOBILE_DECODED_MEMORY_MB;
+    return {
+      mobile: true,
+      step: Math.max(1, MOBILE_FRAME_STEP),
+      dprCap: MOBILE_DPR_LIMIT,
+      maxPixels: MOBILE_MAX_CANVAS_PIXELS,
+      memoryBytes: budgetMb * MB,
+      fetchConcurrency: 4,
+      decodeConcurrency: 2,
+      smoothing: 0, // touch scrolling is already smooth – smoothing only adds lag
+      cardEffect: false, // 3D tilt / rounded-corner mask is too heavy on phones
+    };
   }
 
-  const inflight = inFlightFrames.get(safeIndex);
-  if (inflight) {
-    return inflight;
-  }
+  return {
+    mobile: false,
+    step: 1,
+    dprCap: DPR_LIMIT,
+    maxPixels: MAX_CANVAS_PIXELS,
+    memoryBytes: DECODED_MEMORY_MB * MB,
+    fetchConcurrency: 6,
+    decodeConcurrency: 3,
+    smoothing: SMOOTHING_RATE,
+    cardEffect: true,
+  };
+}
 
-  const promise = new Promise<HTMLImageElement | undefined>((resolve) => {
-    const img = new window.Image();
+function buildFrameList(step: number): number[] {
+  const list: number[] = [];
+  for (let f = START_FRAME; f <= END_FRAME; f += step) list.push(f);
+  if (list[list.length - 1] !== END_FRAME) list.push(END_FRAME);
+  return list;
+}
+
+/* ───────────────────────── frame engine ───────────────────────── */
+// <engine-start>
+
+interface Layout {
+  /** Canvas element size in CSS px. */
+  cssW: number;
+  cssH: number;
+  /** Region of the source frame that is visible (source px). */
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  /** Canvas backing store / decoded bitmap size (device px). */
+  pw: number;
+  ph: number;
+}
+
+/**
+ * Decides how big the canvas is and which part of each frame it shows.
+ *  - Landscape: canvas fills the box, frame is "cover"-cropped (same look as before).
+ *  - Portrait:  canvas is only as tall as the frame at full width (the old code
+ *    drew that strip in the middle of a huge, mostly empty canvas).
+ * Pixel density is capped by DPR limit, by source resolution (no point having
+ * more canvas pixels than the source has) and by a total pixel budget.
+ */
+function computeLayout(
+  boxW: number,
+  boxH: number,
+  imgW: number,
+  imgH: number,
+  deviceDpr: number,
+  dprCap: number,
+  maxPixels: number,
+): Layout {
+  const cssW = boxW;
+  const portrait = boxW < boxH;
+  const cssH = portrait
+    ? Math.max(1, Math.min(boxH, Math.round((boxW * imgH) / imgW)))
+    : boxH;
+
+  const cover = Math.max(cssW / imgW, cssH / imgH); // css px per source px
+  const sw = Math.max(1, Math.min(imgW, Math.round(cssW / cover)));
+  const sh = Math.max(1, Math.min(imgH, Math.round(cssH / cover)));
+  const sx = Math.max(0, Math.round((imgW - sw) / 2));
+  const sy = Math.max(0, Math.round((imgH - sh) / 2));
+
+  let density = Math.min(deviceDpr || 1, dprCap, 1 / cover);
+  const pixels = cssW * cssH * density * density;
+  if (pixels > maxPixels) density *= Math.sqrt(maxPixels / pixels);
+
+  return {
+    cssW,
+    cssH,
+    sx,
+    sy,
+    sw,
+    sh,
+    pw: Math.max(1, Math.round(cssW * density)),
+    ph: Math.max(1, Math.round(cssH * density)),
+  };
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
     img.decoding = "async";
-    img.src = getFrameSrc(safeIndex);
-
-    img.onload = () => {
-      imagesRef.current[safeIndex] = img;
-      inFlightFrames.delete(safeIndex);
-      if ("decode" in img) {
-        img
-          .decode()
-          .catch(() => {})
-          .finally(() => resolve(img));
-      } else {
-        resolve(img);
-      }
-    };
-
-    img.onerror = () => {
-      inFlightFrames.delete(safeIndex);
-      resolve(undefined);
-    };
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image failed to load"));
+    img.src = src;
   });
-
-  inFlightFrames.set(safeIndex, promise);
-  return promise;
 }
 
-function startProgressivePreload(
-  imagesRef: React.MutableRefObject<(HTMLImageElement | undefined)[]>,
-  startFrame: number,
-  onFirstLoaded: () => void,
-  cancelledRef: { current: boolean },
-) {
-  const priorityCount = Math.min(30, FRAME_COUNT);
-  let firstBatchLoaded = 0;
+interface FrameStoreOptions {
+  frameCount: number;
+  getSrc: (index: number) => string;
+  fetchConcurrency: number;
+  decodeConcurrency: number;
+  memoryBudgetBytes: number;
+  /** Called once with the natural size of the frames. */
+  onSize: (width: number, height: number) => void;
+  /** Called whenever a frame finished decoding. */
+  onReady: (index: number) => void;
+}
 
-  for (let i = 0; i < priorityCount; i++) {
-    const idx = startFrame + i;
-    if (idx < FRAME_COUNT) {
-      preloadFrame(idx, imagesRef).then(() => {
-        if (cancelledRef.current) return;
-        firstBatchLoaded++;
-        if (firstBatchLoaded === 1) {
-          onFirstLoaded();
+const MAX_FETCH_RETRIES = 2;
+const MIN_CACHED_FRAMES = 16;
+/** Frames behind the scroll direction are evicted this many times sooner. */
+const BEHIND_WEIGHT = 2;
+
+/**
+ * Holds compressed frames (cheap) for the whole sequence and decoded bitmaps
+ * (expensive) only for a window around the current frame.
+ */
+class FrameStore {
+  private readonly opts: FrameStoreOptions;
+  private readonly sources: (ImageBitmapSource | undefined)[];
+  private readonly bitmaps: (ImageBitmap | undefined)[];
+  private readonly retries: number[];
+  private readonly fetching = new Set<number>();
+  private readonly decoding = new Set<number>();
+  private readonly fetchFailed = new Set<number>();
+  private readonly decodeFailed = new Set<number>();
+  private readonly abort = new AbortController();
+  private bitmapCount = 0;
+  private maxBitmaps = MIN_CACHED_FRAMES;
+  private windowSize = 8;
+  private focus = 0;
+  private dir = 1;
+  private version = 0;
+  private layout: Layout | null = null;
+  private sizeProbed = false;
+  private preferImage = false;
+  private resizeSupported: boolean | null = null;
+  private scratch: HTMLCanvasElement | null = null;
+  private disposed = false;
+
+  constructor(opts: FrameStoreOptions) {
+    this.opts = opts;
+    this.sources = new Array(opts.frameCount);
+    this.bitmaps = new Array(opts.frameCount);
+    this.retries = new Array(opts.frameCount).fill(0);
+  }
+
+  start(): void {
+    this.pump();
+  }
+
+  /** (Re)defines what decoded bitmaps look like. Drops all existing ones. */
+  setLayout(layout: Layout): void {
+    this.version++;
+    this.layout = layout;
+    this.releaseAll();
+    this.decodeFailed.clear();
+
+    const bytesPerFrame = layout.pw * layout.ph * 4;
+    const fit = Math.floor(this.opts.memoryBudgetBytes / bytesPerFrame);
+    this.maxBitmaps = Math.max(
+      MIN_CACHED_FRAMES,
+      Math.min(this.opts.frameCount, fit),
+    );
+    this.windowSize =
+      this.maxBitmaps >= this.opts.frameCount
+        ? this.opts.frameCount
+        : Math.max(
+            4,
+            Math.floor((this.maxBitmaps - 1) / (1 + 1 / BEHIND_WEIGHT)),
+          );
+    this.pump();
+  }
+
+  /** Tells the store which frame the user is heading to. */
+  setFocus(frame: number): void {
+    const f = Math.max(0, Math.min(this.opts.frameCount - 1, frame));
+    if (f === this.focus) return;
+    this.dir = f > this.focus ? 1 : -1;
+    this.focus = f;
+    this.evict();
+    this.pump();
+  }
+
+  /** Exact bitmap for `index`, or the closest decoded one. */
+  best(index: number): { bitmap: ImageBitmap; index: number } | null {
+    const exact = this.bitmaps[index];
+    if (exact) return { bitmap: exact, index };
+    const n = this.opts.frameCount;
+    for (let d = 1; d < n; d++) {
+      const lo = index - d;
+      const hi = index + d;
+      const a = lo >= 0 ? this.bitmaps[lo] : undefined;
+      if (a) return { bitmap: a, index: lo };
+      const b = hi < n ? this.bitmaps[hi] : undefined;
+      if (b) return { bitmap: b, index: hi };
+      if (lo < 0 && hi >= n) break;
+    }
+    return null;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.abort.abort();
+    this.releaseAll();
+    this.sources.length = 0;
+  }
+
+  /* ── scheduling ── */
+
+  private pump(): void {
+    if (this.disposed) return;
+
+    while (this.fetching.size < this.opts.fetchConcurrency) {
+      const i = this.nextToFetch();
+      if (i < 0) break;
+      void this.fetchSource(i);
+    }
+
+    if (!this.layout) return;
+    while (this.decoding.size < this.opts.decodeConcurrency) {
+      const i = this.nextToDecode();
+      if (i < 0) break;
+      void this.decodeBitmap(i);
+    }
+  }
+
+  private needsSource(i: number): boolean {
+    return (
+      !this.sources[i] && !this.fetching.has(i) && !this.fetchFailed.has(i)
+    );
+  }
+
+  /** Nearest frame (to the focus) whose compressed data we don't have yet. */
+  private nextToFetch(): number {
+    const n = this.opts.frameCount;
+    const f = this.focus;
+    for (let d = 0; d < n; d++) {
+      const a = f + this.dir * d;
+      const b = f - this.dir * d;
+      const aIn = a >= 0 && a < n;
+      const bIn = b >= 0 && b < n;
+      if (aIn && this.needsSource(a)) return a;
+      if (d > 0 && bIn && this.needsSource(b)) return b;
+      if (!aIn && !bIn) break;
+    }
+    return -1;
+  }
+
+  private wantsBitmap(i: number): boolean {
+    return (
+      i >= 0 &&
+      i < this.opts.frameCount &&
+      !!this.sources[i] &&
+      !this.bitmaps[i] &&
+      !this.decoding.has(i) &&
+      !this.decodeFailed.has(i)
+    );
+  }
+
+  /** Nearest frame inside the keep-window that still needs decoding. */
+  private nextToDecode(): number {
+    const f = this.focus;
+    for (let c = 0; c <= this.windowSize; c++) {
+      const ahead = f + this.dir * c;
+      if (this.wantsBitmap(ahead)) return ahead;
+      if (c > 0 && c % BEHIND_WEIGHT === 0) {
+        const behind = f - this.dir * (c / BEHIND_WEIGHT);
+        if (this.wantsBitmap(behind)) return behind;
+      }
+    }
+    return -1;
+  }
+
+  /* ── network ── */
+
+  private async loadSource(src: string): Promise<ImageBitmapSource> {
+    if (this.preferImage) return loadImage(src);
+    try {
+      const res = await fetch(src, { signal: this.abort.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.blob();
+    } catch (err) {
+      if (this.disposed) throw err;
+      // Typically a cross-origin CDN without CORS headers: <img> still works.
+      const img = await loadImage(src);
+      // Remember it, so we don't pay for a doomed fetch() on every other frame.
+      if (
+        err instanceof TypeError &&
+        new URL(src, location.href).origin !== location.origin
+      ) {
+        this.preferImage = true;
+      }
+      return img;
+    }
+  }
+
+  private async fetchSource(i: number): Promise<void> {
+    this.fetching.add(i);
+    try {
+      const source = await this.loadSource(this.opts.getSrc(i));
+      if (this.disposed) return;
+      this.sources[i] = source;
+      if (!this.sizeProbed) this.probeSize(source);
+    } catch {
+      if (!this.disposed) this.scheduleRetry(i);
+    } finally {
+      this.fetching.delete(i);
+      this.pump();
+    }
+  }
+
+  private scheduleRetry(i: number): void {
+    this.fetchFailed.add(i);
+    if (this.retries[i] >= MAX_FETCH_RETRIES) return;
+    this.retries[i]++;
+    setTimeout(() => {
+      this.fetchFailed.delete(i);
+      this.pump();
+    }, 1000 * this.retries[i]);
+  }
+
+  private probeSize(source: ImageBitmapSource): void {
+    this.sizeProbed = true;
+    createImageBitmap(source).then(
+      (bmp) => {
+        const { width, height } = bmp;
+        bmp.close();
+        if (!this.disposed) this.opts.onSize(width, height);
+      },
+      () => {
+        this.sizeProbed = false; // try again with the next frame that arrives
+      },
+    );
+  }
+
+  /* ── decoding ── */
+
+  private async decodeBitmap(i: number): Promise<void> {
+    const source = this.sources[i];
+    const layout = this.layout;
+    if (!source || !layout) return;
+
+    const version = this.version;
+    this.decoding.add(i);
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await this.makeBitmap(source, layout);
+    } catch {
+      this.decodeFailed.add(i);
+    }
+    this.decoding.delete(i);
+
+    if (this.disposed || version !== this.version) {
+      bitmap?.close(); // layout changed (or unmounted) while decoding
+      this.pump();
+      return;
+    }
+    if (bitmap) {
+      this.bitmaps[i] = bitmap;
+      this.bitmapCount++;
+      this.evict();
+      if (this.bitmaps[i]) this.opts.onReady(i);
+    }
+    this.pump();
+  }
+
+  /** Crop + resize while decoding, off the main thread. */
+  private async makeBitmap(
+    source: ImageBitmapSource,
+    l: Layout,
+  ): Promise<ImageBitmap> {
+    if (this.resizeSupported !== false) {
+      try {
+        const bmp = await createImageBitmap(source, l.sx, l.sy, l.sw, l.sh, {
+          resizeWidth: l.pw,
+          resizeHeight: l.ph,
+          resizeQuality: "medium",
+        });
+        if (bmp.width === l.pw && bmp.height === l.ph) {
+          this.resizeSupported = true;
+          return bmp;
         }
-      });
+        bmp.close(); // browser ignored the resize options
+      } catch {
+        /* fall through to the canvas path */
+      }
+      this.resizeSupported = false;
     }
+
+    const full = await createImageBitmap(source);
+    return this.rescale(full, l);
   }
 
-  // Also preload the final frame early so scrubbing down quickly never stalls on the ending
-  if (END_FRAME < FRAME_COUNT) {
-    preloadFrame(END_FRAME, imagesRef);
-  }
-
-  const queue: number[] = [];
-  for (let i = startFrame + priorityCount; i < FRAME_COUNT; i++) {
-    queue.push(i);
-  }
-  for (let i = startFrame - 1; i >= 0; i--) {
-    queue.push(i);
-  }
-
-  const CONCURRENCY = 6;
-  let qIndex = 0;
-
-  async function worker() {
-    while (qIndex < queue.length && !cancelledRef.current) {
-      const idx = queue[qIndex++];
-      await preloadFrame(idx, imagesRef);
+  /** Fallback for browsers that ignore createImageBitmap resize options. */
+  private rescale(full: ImageBitmap, l: Layout): Promise<ImageBitmap> {
+    const canvas = (this.scratch ??= document.createElement("canvas"));
+    if (canvas.width !== l.pw || canvas.height !== l.ph) {
+      canvas.width = l.pw;
+      canvas.height = l.ph;
     }
+    const g = canvas.getContext("2d");
+    if (!g) {
+      full.close();
+      return Promise.reject(new Error("2d context unavailable"));
+    }
+    g.imageSmoothingQuality = "high";
+    g.drawImage(full, l.sx, l.sy, l.sw, l.sh, 0, 0, l.pw, l.ph);
+    full.close();
+    // createImageBitmap snapshots the canvas synchronously, so sharing the
+    // scratch canvas between concurrent decodes is safe.
+    return createImageBitmap(canvas);
   }
 
-  const workerTimer = setTimeout(() => {
-    if (cancelledRef.current) return;
-    for (let c = 0; c < CONCURRENCY; c++) {
-      worker();
-    }
-  }, 80);
+  /* ── memory ── */
 
-  return () => clearTimeout(workerTimer);
+  /** Drops the frames furthest from where the user is heading. */
+  private evict(): void {
+    if (this.bitmapCount <= this.maxBitmaps) return;
+    const f = this.focus;
+    const dir = this.dir;
+    const cost = (i: number) => {
+      const d = i - f;
+      return d * dir >= 0 ? Math.abs(d) : Math.abs(d) * BEHIND_WEIGHT;
+    };
+    const held: number[] = [];
+    for (let i = 0; i < this.bitmaps.length; i++) {
+      if (this.bitmaps[i]) held.push(i);
+    }
+    held.sort((a, b) => cost(b) - cost(a));
+    const excess = this.bitmapCount - this.maxBitmaps;
+    for (let k = 0; k < excess; k++) this.release(held[k]);
+  }
+
+  private release(i: number): void {
+    const bmp = this.bitmaps[i];
+    if (!bmp) return;
+    bmp.close();
+    this.bitmaps[i] = undefined;
+    this.bitmapCount--;
+  }
+
+  private releaseAll(): void {
+    for (let i = 0; i < this.bitmaps.length; i++) this.release(i);
+  }
 }
+
+// <engine-end>
+
+/* ───────────────────────── content ───────────────────────── */
 
 const TIMELINE_DAYS = [
   {
@@ -247,10 +645,54 @@ const BIT_PILLARS = [
   { label: "Innovation & Growth", icon: Cpu },
 ] as const;
 
+/** Scroll ranges (0‒1 progress through the pinned section) for each chapter. */
+const PANELS = [
+  // 1. Event timeline
+  {
+    fadeAt: [0.08, 0.14, 0.29, 0.36],
+    fadeTo: [0, 1, 1, 0],
+    slideAt: [0.08, 0.14, 0.36],
+    slideTo: [26, 0, -22],
+  },
+  // 2. About event
+  {
+    fadeAt: [0.44, 0.51, 0.61, 0.68],
+    fadeTo: [0, 1, 1, 0],
+    slideAt: [0.44, 0.51, 0.68],
+    slideTo: [26, 0, -22],
+  },
+  // 3. About BIT Patna
+  {
+    fadeAt: [0.78, 0.86, 1],
+    fadeTo: [0, 1, 1],
+    slideAt: [0.78, 0.86, 1],
+    slideTo: [26, 0, 0],
+  },
+] as const;
+
+const DAY_FADE_AT = [
+  [0.1, 0.14, 0.33],
+  [0.15, 0.19, 0.33],
+  [0.2, 0.24, 0.33],
+  [0.25, 0.29, 0.33],
+] as const;
+const DAY_FADE_TO = [0.4, 1, 1] as const;
+const SPINE_AT = [0.11, 0.31] as const;
+const SPINE_TO = [0, 1] as const;
+const BAR_AT = [0, 0.008, 0.992, 1] as const;
+const BAR_TO = [0, 1, 1, 0] as const;
+
+/* ───────────────────────── component ───────────────────────── */
+
 export interface HogwartsScrollProps {
   children?: React.ReactNode;
   className?: string;
   trackHeight?: string;
+  /**
+   * Render the lightweight <MobileHogwartsJourney /> on phones instead of the
+   * canvas sequence. Off by default – the canvas version now runs on phones.
+   */
+  mobileFallback?: boolean;
 }
 
 function subscribeViewport(callback: () => void) {
@@ -260,9 +702,7 @@ function subscribeViewport(callback: () => void) {
 }
 
 function getViewportSnapshot(): "mobile" | "desktop" {
-  return window.matchMedia("(max-width: 767px)").matches
-    ? "mobile"
-    : "desktop";
+  return window.matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop";
 }
 
 function getServerViewportSnapshot(): "unknown" {
@@ -273,6 +713,7 @@ export function HogwartsScroll({
   children,
   className = "",
   trackHeight = "h-[640vh]",
+  mobileFallback = false,
 }: HogwartsScrollProps) {
   const viewportMode = useSyncExternalStore(
     subscribeViewport,
@@ -280,380 +721,313 @@ export function HogwartsScroll({
     getServerViewportSnapshot,
   );
 
-  if (viewportMode === "unknown") {
-    return (
-      <section
-        className={`relative my-10 min-h-[100svh] w-full bg-[#080808] sm:my-24 lg:my-28 ${className}`}
-        data-hogwarts-scroll="true"
-      />
-    );
-  }
-
-  if (viewportMode === "mobile") {
-    return (
-      <MobileHogwartsJourney className={className}>
-        {children}
-      </MobileHogwartsJourney>
-    );
-  }
-
   return (
-    <DesktopHogwartsScroll className={className} trackHeight={trackHeight}>
+    <CanvasHogwartsScroll className={className} trackHeight={trackHeight}>
       {children}
-    </DesktopHogwartsScroll>
+    </CanvasHogwartsScroll>
   );
 }
 
-function DesktopHogwartsScroll({
+function CanvasHogwartsScroll({
   children,
   className = "",
   trackHeight = "h-[640vh]",
 }: HogwartsScrollProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const stickyRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const glowRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
-  const imagesRef = useRef<(HTMLImageElement | undefined)[]>([]);
-  const targetFrameRef = useRef<number>(START_FRAME);
-  const currentFrameRef = useRef<number>(START_FRAME);
-  const lastDrawnFrameRef = useRef<number>(-1);
-  const lastDrawExactRef = useRef<boolean>(false);
-  const rafRef = useRef<number | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<HTMLDivElement | null>(null);
+  const aboutRef = useRef<HTMLDivElement | null>(null);
+  const bitRef = useRef<HTMLDivElement | null>(null);
+  const spineFillRef = useRef<HTMLDivElement | null>(null);
+  const dayRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [loaded, setLoaded] = useState(false);
-  const [activeSection, setActiveSection] = useState(0);
   const [activeDayIndex, setActiveDayIndex] = useState(0);
   const { setReady } = useMagic();
-
-  // Entry (before sticky) & Exit (after sticky releases) scroll progress
-  const { scrollYProgress: entryRawProgress } = useScroll({
-    target: containerRef,
-    offset: ["start 92%", "start start"],
-  });
-  const entryProgress = useSpring(entryRawProgress, {
-    stiffness: 150,
-    damping: 28,
-    mass: 0.35,
-  });
-
-  const { scrollYProgress: exitRawProgress } = useScroll({
-    target: containerRef,
-    offset: ["end end", "end 8%"],
-  });
-  const exitProgress = useSpring(exitRawProgress, {
-    stiffness: 150,
-    damping: 28,
-    mass: 0.35,
-  });
-
-  // 8.5deg 3D tilt on entry -> 0deg flat 2D while pinned -> -8.5deg 3D tilt on exit
-  const cardRotateX = useTransform(
-    [entryProgress, exitProgress],
-    ([en, ex]: number[]) => (1 - en) * 8.5 - ex * 8.5,
-  );
-  const cardScale = useTransform(
-    [entryProgress, exitProgress],
-    ([en, ex]: number[]) => 1 - Math.max(1 - en, ex) * 0.13,
-  );
-  const cardRadius = useTransform(
-    [entryProgress, exitProgress],
-    ([en, ex]: number[]) => Math.max(1 - en, ex) * 32,
-  );
-  const cardTranslateY = useTransform(
-    [entryProgress, exitProgress],
-    ([en, ex]: number[]) => (1 - en) * 20 - ex * 20,
-  );
-  const cardBorderOpacity = useTransform(
-    [entryProgress, exitProgress],
-    ([en, ex]: number[]) => Math.min(1, Math.max(1 - en, ex) * 1.25),
-  );
-
-  // Main sticky frame scrub across 0001.jpg -> 0234.jpg
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end end"],
-  });
-  const smoothProgress = useSpring(scrollYProgress, SPRING_CONFIG);
-  const progressBarOpacity = useTransform(
-    scrollYProgress,
-    [0, 0.008, 0.992, 1],
-    [0, 1, 1, 0],
-  );
-
-  // Section 1: Event Timeline (0.08 -> 0.36) — Right edge sky beside castle
-  const timelineOpacity = useTransform(
-    smoothProgress,
-    [0.08, 0.14, 0.29, 0.36],
-    [0, 1, 1, 0],
-  );
-  const timelineY = useTransform(
-    smoothProgress,
-    [0.08, 0.14, 0.36],
-    [26, 0, -22],
-  );
-  const timelineFilter = useTransform(
-    smoothProgress,
-    [0.08, 0.14, 0.29, 0.36],
-    ["blur(8px)", "blur(0px)", "blur(0px)", "blur(8px)"],
-  );
-  const timelineFillScaleY = useTransform(smoothProgress, [0.11, 0.31], [0, 1]);
-
-  // Day items progressive emphasis along scroll inside Section 1
-  const day0Opacity = useTransform(
-    smoothProgress,
-    [0.1, 0.14, 0.33],
-    [0.4, 1, 1],
-  );
-  const day1Opacity = useTransform(
-    smoothProgress,
-    [0.15, 0.19, 0.33],
-    [0.4, 1, 1],
-  );
-  const day2Opacity = useTransform(
-    smoothProgress,
-    [0.2, 0.24, 0.33],
-    [0.4, 1, 1],
-  );
-  const day3Opacity = useTransform(
-    smoothProgress,
-    [0.25, 0.29, 0.33],
-    [0.4, 1, 1],
-  );
-  const dayOpacities = [day0Opacity, day1Opacity, day2Opacity, day3Opacity];
-
-  // Gap 1: 0.36 -> 0.44 (pure background frames)
-
-  // Section 2: About Event (0.44 -> 0.68) — Left shadowed edge off Platform 9 3/4 & Express
-  const aboutEventOpacity = useTransform(
-    smoothProgress,
-    [0.44, 0.51, 0.61, 0.68],
-    [0, 1, 1, 0],
-  );
-  const aboutEventY = useTransform(
-    smoothProgress,
-    [0.44, 0.51, 0.68],
-    [26, 0, -22],
-  );
-  const aboutEventFilter = useTransform(
-    smoothProgress,
-    [0.44, 0.51, 0.61, 0.68],
-    ["blur(8px)", "blur(0px)", "blur(0px)", "blur(8px)"],
-  );
-
-  // Gap 2: 0.68 -> 0.78 (pure background frames)
-
-  // Section 3: About BIT Patna (0.78 -> 1.00) — Lower-right mist below departing train
-  const bitPatnaOpacity = useTransform(
-    smoothProgress,
-    [0.78, 0.86, 1],
-    [0, 1, 1],
-  );
-  const bitPatnaY = useTransform(smoothProgress, [0.78, 0.86, 1], [26, 0, 0]);
-  const bitPatnaFilter = useTransform(
-    smoothProgress,
-    [0.78, 0.86, 1],
-    ["blur(8px)", "blur(0px)", "blur(0px)"],
-  );
-
-  const drawFrame = useCallback((index: number): boolean => {
-    const ctx = ctxRef.current;
-    const canvas = canvasRef.current;
-    if (!ctx || !canvas) return false;
-
-    const clamped = Math.max(0, Math.min(FRAME_COUNT - 1, index));
-    let img = imagesRef.current[clamped];
-    const isExact = Boolean(img && img.complete && img.naturalWidth > 0);
-
-    if (!isExact) {
-      for (let offset = 1; offset < FRAME_COUNT; offset++) {
-        const lower = clamped - offset;
-        if (
-          lower >= 0 &&
-          imagesRef.current[lower]?.complete &&
-          imagesRef.current[lower]!.naturalWidth > 0
-        ) {
-          img = imagesRef.current[lower];
-          break;
-        }
-        const higher = clamped + offset;
-        if (
-          higher < FRAME_COUNT &&
-          imagesRef.current[higher]?.complete &&
-          imagesRef.current[higher]!.naturalWidth > 0
-        ) {
-          img = imagesRef.current[higher];
-          break;
-        }
-      }
-    }
-
-    drawImageToCanvas(ctx, canvas, img, DPR_LIMIT);
-    return isExact;
-  }, []);
-
-  const lookaheadBuffer = useCallback((centerFrame: number) => {
-    const startOffset = -6;
-    const endOffset = 24;
-    for (let offset = 0; offset <= endOffset; offset++) {
-      const forward = centerFrame + offset;
-      if (
-        forward >= 0 &&
-        forward < FRAME_COUNT &&
-        !imagesRef.current[forward]
-      ) {
-        preloadFrame(forward, imagesRef);
-      }
-    }
-    for (let offset = -1; offset >= startOffset; offset--) {
-      const backward = centerFrame + offset;
-      if (
-        backward >= 0 &&
-        backward < FRAME_COUNT &&
-        !imagesRef.current[backward]
-      ) {
-        preloadFrame(backward, imagesRef);
-      }
-    }
-  }, []);
+  const setReadyRef = useRef(setReady);
+  useEffect(() => {
+    setReadyRef.current = setReady;
+  }, [setReady]);
 
   useEffect(() => {
+    const section = sectionRef.current;
+    const sticky = stickyRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const ctx = canvas?.getContext("2d", { alpha: false });
+    if (!section || !sticky || !canvas || !ctx) return;
 
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
-    ctxRef.current = ctx;
-
-    const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, DPR_LIMIT);
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-
-      canvas.width = Math.floor(vw * dpr);
-      canvas.height = Math.floor(vh * dpr);
-      canvas.style.width = "100%";
-      canvas.style.height = "100%";
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const frameIndex = Math.round(currentFrameRef.current);
-      lastDrawExactRef.current = drawFrame(frameIndex);
-      lastDrawnFrameRef.current = frameIndex;
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("orientationchange", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("orientationchange", handleResize);
-    };
-  }, [drawFrame]);
-
-  useEffect(() => {
-    const cancelledRef = { current: false };
-    imagesRef.current = new Array(FRAME_COUNT);
-    inFlightFrames.clear();
-
-    const stopWorkers = startProgressivePreload(
-      imagesRef,
-      START_FRAME,
-      () => {
-        if (cancelledRef.current) return;
-        const frameIndex = Math.round(currentFrameRef.current);
-        lastDrawExactRef.current = drawFrame(frameIndex);
-        lastDrawnFrameRef.current = frameIndex;
-        setLoaded(true);
-        setReady(true);
-        setHomeIntroCompleted(true);
-      },
-      cancelledRef,
+    const profile = getProfile();
+    const frameList = buildFrameList(profile.step);
+    const frameCount = frameList.length;
+    const maxIdx = frameCount - 1;
+    const base = normalizeBase(
+      profile.mobile ? CDN_BASE_URL_MOBILE : CDN_BASE_URL,
     );
 
-    const fallbackTimer = setTimeout(() => {
-      if (cancelledRef.current) return;
-      setLoaded(true);
-      setReady(true);
+    const panels = [timelineRef.current, aboutRef.current, bitRef.current];
+    const card = cardRef.current;
+    const glow = glowRef.current;
+    const bar = barRef.current;
+    if (profile.cardEffect && card) card.style.willChange = "transform";
+
+    let raf = 0;
+    let lastTs = 0;
+    let ySmooth = window.scrollY;
+    let box = { w: 0, h: 0 };
+    let stickyH = 0;
+    let imgSize: { w: number; h: number } | null = null;
+    let layout: Layout | null = null;
+    let lastFrame = -1;
+    let lastDrawn = -1;
+    let lastExact = false;
+    let lastDay = 0;
+    let firstFrame = false;
+    let readySignaled = false;
+    let resizeTimer = 0;
+
+    const signalReady = () => {
+      if (readySignaled) return;
+      readySignaled = true;
+      setReadyRef.current(true);
       setHomeIntroCompleted(true);
-      const frameIndex = Math.round(currentFrameRef.current);
-      lastDrawExactRef.current = drawFrame(frameIndex);
-      lastDrawnFrameRef.current = frameIndex;
-    }, 1200);
-
-    return () => {
-      cancelledRef.current = true;
-      stopWorkers();
-      inFlightFrames.clear();
-      clearTimeout(fallbackTimer);
     };
-  }, [drawFrame, setReady]);
+    // Same safety net as before: never block the intro on slow networks.
+    const readyTimer = window.setTimeout(signalReady, 1200);
+    const loadedTimer = window.setTimeout(() => setLoaded(true), 6000);
 
-  useMotionValueEvent(smoothProgress, "change", (v) => {
-    const clampedV = Math.max(0, Math.min(1, v));
-    const nextTarget = Math.max(
-      0,
-      Math.min(
-        FRAME_COUNT - 1,
-        START_FRAME + clampedV * (END_FRAME - START_FRAME),
-      ),
-    );
-    targetFrameRef.current = nextTarget;
-    lookaheadBuffer(Math.round(nextTarget));
-
-    const sec = clampedV < 0.4 ? 0 : clampedV < 0.72 ? 1 : 2;
-    setActiveSection((prev) => (prev === sec ? prev : sec));
-
-    const nextDay =
-      clampedV < 0.15 ? 0 : clampedV < 0.21 ? 1 : clampedV < 0.27 ? 2 : 3;
-    setActiveDayIndex((prev) => (prev === nextDay ? prev : nextDay));
-  });
-
-  useEffect(() => {
-    const tick = () => {
-      const curr = currentFrameRef.current;
-      const target = targetFrameRef.current;
-      const diff = target - curr;
-
-      if (Math.abs(diff) > LERP_THRESHOLD) {
-        const step = diff * LERP_FACTOR;
-        currentFrameRef.current = Math.abs(diff) < 0.005 ? target : curr + step;
-      } else if (curr !== target) {
-        currentFrameRef.current = target;
-      }
-
-      const nextFrame = Math.round(currentFrameRef.current);
+    /* canvas size / crop – only touches the canvas when something changed */
+    const applyLayout = () => {
+      if (!imgSize || !box.w || !box.h) return;
+      const next = computeLayout(
+        box.w,
+        box.h,
+        imgSize.w,
+        imgSize.h,
+        window.devicePixelRatio || 1,
+        profile.dprCap,
+        profile.maxPixels,
+      );
       if (
-        nextFrame !== lastDrawnFrameRef.current ||
-        !lastDrawExactRef.current
+        layout &&
+        layout.pw === next.pw &&
+        layout.ph === next.ph &&
+        layout.cssW === next.cssW &&
+        layout.cssH === next.cssH &&
+        layout.sx === next.sx &&
+        layout.sy === next.sy
       ) {
-        lastDrawExactRef.current = drawFrame(nextFrame);
-        lastDrawnFrameRef.current = nextFrame;
+        return;
+      }
+      layout = next;
+      canvas.width = next.pw;
+      canvas.height = next.ph;
+      canvas.style.width = `${next.cssW}px`;
+      canvas.style.height = `${next.cssH}px`;
+      lastDrawn = -1;
+      lastExact = false;
+      store.setLayout(next);
+      schedule();
+    };
+
+    /* the one and only per-frame routine */
+    const tick = (ts: number) => {
+      raf = 0;
+      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.1) : 1 / 60;
+      lastTs = ts;
+
+      // Read first, write after – no layout thrash.
+      const vh = window.innerHeight;
+      const scrollY = window.scrollY;
+      const rect = section.getBoundingClientRect();
+      const docTop = rect.top + scrollY;
+
+      // Far away from the viewport: nothing to paint.
+      if (rect.bottom < -vh || rect.top > vh * 2) {
+        ySmooth = scrollY;
+        lastTs = 0;
+        return;
       }
 
-      rafRef.current = requestAnimationFrame(tick);
+      // Optional desktop smoothing (frame-rate independent). Touch: none.
+      if (profile.smoothing > 0) {
+        const k = 1 - Math.exp(-profile.smoothing * dt);
+        ySmooth += (scrollY - ySmooth) * k;
+        if (Math.abs(scrollY - ySmooth) < 0.25) ySmooth = scrollY;
+      } else {
+        ySmooth = scrollY;
+      }
+
+      const top = docTop - ySmooth;
+      const distance = Math.max(1, rect.height - stickyH);
+      const p = clamp01(-top / distance); // what the user sees
+      const target = clamp01(-rect.top / distance); // where scroll really is
+
+      // Decode around where the user is *going*, draw where smoothing *is*.
+      store.setFocus(Math.round(target * maxIdx));
+
+      /* canvas */
+      const frame = Math.round(p * maxIdx);
+      if (frame !== lastFrame || !lastExact) {
+        lastFrame = frame;
+        const best = store.best(frame);
+        if (best) {
+          if (layout && best.index !== lastDrawn) {
+            ctx.drawImage(best.bitmap, 0, 0, canvas.width, canvas.height);
+            lastDrawn = best.index;
+          }
+          lastExact = best.index === frame;
+        } else {
+          lastExact = false;
+        }
+      }
+
+      /* progress bar */
+      write(bar, "transform", `scaleX(${p.toFixed(4)})`);
+      const barOpacity = interp(p, BAR_AT, BAR_TO);
+      write(bar, "opacity", barOpacity.toFixed(3));
+      write(bar, "visibility", barOpacity > 0.002 ? "visible" : "hidden");
+
+      /* 3D card entry / exit (desktop only) */
+      if (profile.cardEffect) {
+        const entry = clamp01(1 - top / (vh * 0.92));
+        const exit = clamp01((vh - (top + rect.height)) / (vh * 0.92));
+        const lift = Math.max(1 - entry, exit);
+        if (lift < 0.001) {
+          write(card, "transform", "none");
+          write(card, "border-radius", "0px");
+          write(card, "box-shadow", "none");
+          write(glow, "opacity", "0");
+          write(glow, "visibility", "hidden");
+        } else {
+          const rotate = (1 - entry) * 8.5 - exit * 8.5;
+          const y = (1 - entry) * 20 - exit * 20;
+          const scale = 1 - lift * 0.13;
+          const radius = `${(lift * 32).toFixed(2)}px`;
+          write(
+            card,
+            "transform",
+            `perspective(1200px) translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${rotate.toFixed(3)}deg) scale(${scale.toFixed(4)})`,
+          );
+          write(card, "border-radius", radius);
+          write(card, "box-shadow", "0 30px 90px rgba(0,0,0,0.85)");
+          write(glow, "border-radius", radius);
+          write(glow, "opacity", Math.min(1, lift * 1.25).toFixed(3));
+          write(glow, "visibility", "visible");
+        }
+      }
+
+      /* story chapters: opacity + translate only (blur on desktop, cheap there) */
+      for (let k = 0; k < PANELS.length; k++) {
+        const cfg = PANELS[k];
+        const el = panels[k];
+        const o = interp(p, cfg.fadeAt, cfg.fadeTo);
+        const y = interp(p, cfg.slideAt, cfg.slideTo);
+        write(el, "opacity", o.toFixed(3));
+        write(el, "transform", `translate3d(0, ${y.toFixed(1)}px, 0)`);
+        write(el, "visibility", o > 0.002 ? "visible" : "hidden");
+        write(el, "pointer-events", o > 0.5 ? "auto" : "none");
+        if (!profile.mobile) {
+          const blur = Math.round((1 - o) * 16) / 2; // 0‒8px in 0.5px steps
+          write(el, "filter", blur > 0 ? `blur(${blur}px)` : "none");
+        }
+      }
+
+      /* timeline details */
+      for (let d = 0; d < DAY_FADE_AT.length; d++) {
+        write(
+          dayRefs.current[d],
+          "opacity",
+          interp(p, DAY_FADE_AT[d], DAY_FADE_TO).toFixed(3),
+        );
+      }
+      write(
+        spineFillRef.current,
+        "transform",
+        `scaleY(${interp(p, SPINE_AT, SPINE_TO).toFixed(4)})`,
+      );
+      const day = p < 0.15 ? 0 : p < 0.21 ? 1 : p < 0.27 ? 2 : 3;
+      if (day !== lastDay) {
+        lastDay = day;
+        setActiveDayIndex(day);
+      }
+
+      // Keep looping only while smoothing is still catching up.
+      if (ySmooth !== scrollY) schedule();
+      else lastTs = 0;
     };
 
-    rafRef.current = requestAnimationFrame(tick);
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    /* frames */
+    const store = new FrameStore({
+      frameCount,
+      getSrc: (i) => `${base}/${pad4(frameList[i] + 1)}.webp`,
+      fetchConcurrency: profile.fetchConcurrency,
+      decodeConcurrency: profile.decodeConcurrency,
+      memoryBudgetBytes: profile.memoryBytes,
+      onSize: (w, h) => {
+        imgSize = { w, h };
+        applyLayout();
+      },
+      onReady: () => {
+        if (!firstFrame) {
+          firstFrame = true;
+          window.clearTimeout(readyTimer);
+          window.clearTimeout(loadedTimer);
+          signalReady();
+          setLoaded(true);
+        }
+        if (!lastExact) schedule();
+      },
+    });
+
+    /* sizing: observe the pinned box, ignore everything else.
+       The box is 100svh, so the mobile URL bar showing/hiding never fires this. */
+    const measure = () => {
+      box = { w: sticky.clientWidth, h: sticky.clientHeight };
+      stickyH = box.h;
+    };
+    measure();
+    const ro = new ResizeObserver(() => {
+      measure();
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(applyLayout, layout ? 150 : 0);
+      schedule();
+    });
+    ro.observe(sticky);
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    store.start();
+    schedule();
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      window.removeEventListener("scroll", schedule);
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      window.clearTimeout(resizeTimer);
+      window.clearTimeout(readyTimer);
+      window.clearTimeout(loadedTimer);
+      store.dispose();
     };
-  }, [drawFrame]);
+  }, []);
 
   return (
     <section
-      ref={containerRef}
+      ref={sectionRef}
       className={`relative my-16 w-full bg-[#080808] sm:my-24 lg:my-28 ${trackHeight} ${className}`}
       data-hogwarts-scroll="true"
     >
-      {/* Fixed Top Horizontal Scroll Progress Indicator above navbar (z-[60] > z-50) */}
-      <motion.div
+      {/* Fixed top scroll progress indicator above navbar (z-[60] > z-50) */}
+      <div
+        ref={barRef}
         aria-hidden="true"
-        style={{
-          scaleX: smoothProgress,
-          opacity: progressBarOpacity,
-          transformOrigin: "0% 50%",
-        }}
-        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] bg-brand shadow-[0_0_8px_var(--brand)]"
+        className="pointer-events-none invisible fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-brand opacity-0 shadow-[0_0_8px_var(--brand)]"
       />
 
       {/* Navigation anchors mapped to scroll depths */}
@@ -683,34 +1057,31 @@ function DesktopHogwartsScroll({
         className="pointer-events-none absolute top-[92%] left-0 h-px w-px"
       />
 
-      {/* Sticky 100dvh Viewport: 3D Tilted Entry -> 2D Flatten -> 3D Tilted Exit */}
+      {/* Sticky viewport. 100svh (not dvh) so the mobile URL bar can't resize it mid-scroll. */}
       <div
-        className="sticky top-0 left-0 h-[100dvh] w-full overflow-hidden"
+        ref={stickyRef}
+        className="sticky top-0 left-0 h-[100svh] w-full overflow-hidden"
         style={{ perspective: "1200px" }}
       >
-        <motion.div
-          style={{
-            transformPerspective: 1200,
-            transformOrigin: "50% 50%",
-            rotateX: cardRotateX,
-            scale: cardScale,
-            y: cardTranslateY,
-            borderRadius: cardRadius,
-          }}
-          className="relative h-full w-full overflow-hidden bg-[#080808] shadow-[0_30px_90px_rgba(0,0,0,0.85)]"
+        <div
+          ref={cardRef}
+          className="relative h-full w-full overflow-hidden bg-[#080808]"
         >
-          {/* Rounded theme-colored glowing border visible during 3D tilt */}
-          <motion.div
+          {/* Glowing border, only visible during the desktop 3D tilt */}
+          <div
+            ref={glowRef}
             aria-hidden="true"
-            style={{ opacity: cardBorderOpacity, borderRadius: cardRadius }}
-            className="pointer-events-none absolute inset-0 z-30 border-2 border-brand shadow-glow-brand"
+            className="pointer-events-none invisible absolute inset-0 z-30 border-2 border-brand opacity-0 shadow-glow-brand"
           />
 
-          <canvas
-            ref={canvasRef}
-            className="wizarding-canvas block h-full w-full"
-            style={{ width: "100%", height: "100%", display: "block" }}
-          />
+          {/* The canvas is centred and sized by JS (strip on portrait phones, full box on desktop) */}
+          <div className="relative flex h-full w-full items-center justify-center">
+            <canvas
+              ref={canvasRef}
+              aria-hidden="true"
+              className="wizarding-canvas block h-full w-full shrink-0"
+            />
+          </div>
 
           {/* Seamless top/bottom melt vignette on portrait mobile + soft edge vignette on desktop */}
           <div
@@ -729,19 +1100,12 @@ function DesktopHogwartsScroll({
           {/* ================= 3 COMPACT EDGE-PLACED STORY CHAPTERS ================= */}
           <div className="pointer-events-none absolute inset-0 z-20 mx-auto max-w-7xl px-5 sm:px-10 lg:px-14">
             {/* 1. EVENT TIMELINE (Upper-right night sky on desktop; bottom gap on mobile) */}
-            <motion.div
-              style={{
-                opacity: timelineOpacity,
-                y: timelineY,
-                filter: timelineFilter,
-              }}
-              className={`absolute inset-0 flex items-end justify-start px-5 pb-7 md:items-start md:justify-end md:px-10 md:pt-24 md:pb-0 lg:px-14 ${
-                activeSection === 0
-                  ? "pointer-events-auto"
-                  : "pointer-events-none"
-              }`}
-            >
-              <div className="w-full max-w-[290px] sm:max-w-[320px] drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)]">
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-start px-5 pb-7 md:items-start md:justify-end md:px-10 md:pt-24 md:pb-0 lg:px-14">
+              <div
+                ref={timelineRef}
+                className="invisible w-full max-w-[290px] opacity-0 [text-shadow:0_3px_18px_rgba(0,0,0,0.95)] sm:max-w-[320px]"
+                style={{ willChange: "transform, opacity" }}
+              >
                 <div className="mb-3.5 border-b border-white/15 pb-2.5">
                   <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
                     <CalendarDays size={11} /> 01 / Event Timeline
@@ -759,12 +1123,9 @@ function DesktopHogwartsScroll({
                     className="relative flex w-3 shrink-0 flex-col items-center py-0.5"
                   >
                     <div className="relative h-full w-[2px] overflow-hidden rounded-full bg-white/20">
-                      <motion.div
-                        style={{
-                          scaleY: timelineFillScaleY,
-                          transformOrigin: "top center",
-                        }}
-                        className="h-full w-full rounded-full bg-brand shadow-[0_0_12px_var(--brand)]"
+                      <div
+                        ref={spineFillRef}
+                        className="h-full w-full origin-top rounded-full bg-brand shadow-[0_0_12px_var(--brand)]"
                       />
                     </div>
                   </div>
@@ -773,10 +1134,12 @@ function DesktopHogwartsScroll({
                     {TIMELINE_DAYS.map((item, idx) => {
                       const isReached = idx <= activeDayIndex;
                       return (
-                        <motion.div
+                        <div
                           key={item.day}
-                          style={{ opacity: dayOpacities[idx] }}
-                          className={`border-b pb-2 last:border-b-0 last:pb-0 transition-colors duration-300 ${
+                          ref={(node: HTMLDivElement | null) => {
+                            dayRefs.current[idx] = node;
+                          }}
+                          className={`border-b pb-2 opacity-40 last:border-b-0 last:pb-0 transition-colors duration-300 ${
                             isReached ? "border-brand/40" : "border-white/10"
                           }`}
                         >
@@ -797,7 +1160,7 @@ function DesktopHogwartsScroll({
                           <p className="mt-0.5 text-[11px] leading-snug text-zinc-200/90">
                             {item.summary}
                           </p>
-                        </motion.div>
+                        </div>
                       );
                     })}
                   </div>
@@ -810,22 +1173,15 @@ function DesktopHogwartsScroll({
                   Full Schedule <ArrowUpRight size={11} />
                 </Link>
               </div>
-            </motion.div>
+            </div>
 
             {/* 2. ABOUT EVENT (Left shadowed edge on desktop; bottom gap on mobile) */}
-            <motion.div
-              style={{
-                opacity: aboutEventOpacity,
-                y: aboutEventY,
-                filter: aboutEventFilter,
-              }}
-              className={`absolute inset-0 flex items-end justify-start px-5 pb-8 md:items-center md:px-10 md:pt-10 md:pb-0 lg:px-14 ${
-                activeSection === 1
-                  ? "pointer-events-auto"
-                  : "pointer-events-none"
-              }`}
-            >
-              <div className="w-full max-w-[290px] text-left sm:max-w-[330px] drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)]">
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-start px-5 pb-8 md:items-center md:px-10 md:pt-10 md:pb-0 lg:px-14">
+              <div
+                ref={aboutRef}
+                className="invisible w-full max-w-[290px] text-left opacity-0 [text-shadow:0_3px_18px_rgba(0,0,0,0.95)] sm:max-w-[330px]"
+                style={{ willChange: "transform, opacity" }}
+              >
                 <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
                   <Sparkles size={11} /> 02 / About Event
                 </span>
@@ -855,22 +1211,15 @@ function DesktopHogwartsScroll({
                   ))}
                 </div>
               </div>
-            </motion.div>
+            </div>
 
             {/* 3. ABOUT BIT PATNA (Bottom-right dark mist) */}
-            <motion.div
-              style={{
-                opacity: bitPatnaOpacity,
-                y: bitPatnaY,
-                filter: bitPatnaFilter,
-              }}
-              className={`absolute inset-0 flex items-end justify-end px-5 pb-8 sm:px-10 sm:pb-14 lg:px-14 ${
-                activeSection === 2
-                  ? "pointer-events-auto"
-                  : "pointer-events-none"
-              }`}
-            >
-              <div className="w-full max-w-[290px] text-right sm:max-w-[340px] drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)]">
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-end px-5 pb-8 sm:px-10 sm:pb-14 lg:px-14">
+              <div
+                ref={bitRef}
+                className="invisible w-full max-w-[290px] text-right opacity-0 [text-shadow:0_3px_18px_rgba(0,0,0,0.95)] sm:max-w-[340px]"
+                style={{ willChange: "transform, opacity" }}
+              >
                 <span className="font-orbiter inline-flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
                   <Landmark size={11} /> 03 / About BIT Patna
                 </span>
@@ -916,7 +1265,7 @@ function DesktopHogwartsScroll({
                   </Link>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
 
           {children && (
@@ -924,7 +1273,7 @@ function DesktopHogwartsScroll({
               {children}
             </div>
           )}
-        </motion.div>
+        </div>
       </div>
     </section>
   );

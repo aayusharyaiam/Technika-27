@@ -12,7 +12,11 @@ type FooterLinkItem = {
   external?: boolean;
 };
 
-const NAV_COLUMNS: { title: string; ariaLabel: string; links: FooterLinkItem[] }[] = [
+const NAV_COLUMNS: {
+  title: string;
+  ariaLabel: string;
+  links: FooterLinkItem[];
+}[] = [
   {
     title: "The grand halls",
     ariaLabel: "The grand halls",
@@ -222,7 +226,10 @@ export function Footer() {
               <div className="mt-1 grid grid-cols-2 items-start gap-x-6 gap-y-4 sm:flex sm:flex-col sm:gap-3">
                 <div className="flex flex-col gap-3">
                   <p className="flex items-start gap-2 text-[0.875rem] leading-relaxed text-zinc-400">
-                    <MapPin size={16} className="mt-0.5 shrink-0 text-fg-brand" />
+                    <MapPin
+                      size={16}
+                      className="mt-0.5 shrink-0 text-fg-brand"
+                    />
                     <span>
                       BIT Patna, Near Patna Airport
                       <br />
@@ -231,7 +238,11 @@ export function Footer() {
                   </p>
 
                   <FooterActionLink
-                    item={{ href: "/contact", label: "Send an owl", featured: true }}
+                    item={{
+                      href: "/contact",
+                      label: "Send an owl",
+                      featured: true,
+                    }}
                     className="font-orbiter group inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft/60 px-3.5 py-1.5 text-[0.85rem] font-medium tracking-[0.02em] text-zinc-100 transition-all duration-200 hover:border-brand/70 hover:bg-brand-soft"
                     revealVariant="white"
                     showArrow
@@ -240,11 +251,7 @@ export function Footer() {
 
                 <div className="flex flex-col gap-2.5">
                   {LEGAL_PORTAL_LINKS.map((item) => (
-                    <FooterActionLink
-                      key={item.href}
-                      item={item}
-                      showArrow
-                    />
+                    <FooterActionLink key={item.href} item={item} showArrow />
                   ))}
                 </div>
               </div>
