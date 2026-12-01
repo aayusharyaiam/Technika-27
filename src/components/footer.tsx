@@ -176,7 +176,7 @@ export function Footer() {
                     TECHNIKA
                   </span>
                   <b className="font-orbiter text-xs font-semibold tracking-[0.22em] text-zinc-200">
-                    2K26
+                    2K27
                   </b>
                 </span>
                 <small className="font-orbiter mt-1 text-[0.65rem] uppercase tracking-[0.22em] text-zinc-400">
@@ -205,7 +205,7 @@ export function Footer() {
                 aria-label={col.ariaLabel}
                 className="flex flex-col gap-3"
               >
-                <h3 className="font-serif text-xs font-semibold uppercase tracking-[0.22em] text-zinc-200">
+                <h3 className="font-legendary text-xs font-normal uppercase tracking-[0.22em] text-zinc-200">
                   {col.title}
                 </h3>
                 <div className="h-px w-8 bg-brand/50" />
@@ -218,7 +218,7 @@ export function Footer() {
             ))}
 
             <div className="col-span-2 flex flex-col gap-3 sm:col-span-1">
-              <h3 className="font-serif text-xs font-semibold uppercase tracking-[0.22em] text-zinc-200">
+              <h3 className="font-legendary text-xs font-normal uppercase tracking-[0.22em] text-zinc-200">
                 Find the magic
               </h3>
               <div className="h-px w-8 bg-brand/50" />

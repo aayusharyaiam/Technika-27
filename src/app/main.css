@@ -66,6 +66,10 @@
   font-family: var(--font-harryp), var(--font-garamond), Georgia, serif;
 }
 
+@utility font-legendary {
+  font-family: var(--font-legendary), var(--font-garamond), Georgia, serif;
+}
+
 @utility font-orbiter {
   font-family: var(--font-tasa-orbiter), sans-serif;
 }
@@ -255,10 +259,14 @@ main:focus {
   }
 
   h1,
-  h2,
-  h3 {
+  h2 {
     font-family: var(--font-garamond), Georgia, serif;
     font-weight: 500;
+  }
+
+  h3 {
+    font-family: var(--font-legendary), var(--font-garamond), Georgia, serif;
+    font-weight: 400;
   }
 
   h1 {
@@ -313,12 +321,29 @@ main:focus {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 10px;
-  font-weight: 500;
+  font-family: var(--font-legendary), var(--font-garamond), Georgia, serif;
+  font-size: 11px;
+  font-weight: 400;
   letter-spacing: 0.19em;
   line-height: 1.6;
   text-transform: uppercase;
   color: var(--gold);
+}
+
+:is(
+  .inner-overline,
+  .sorting-overline,
+  .auth-scene-kicker,
+  .previous-kicker,
+  .sponsors-cta-kicker,
+  .map-kicker,
+  .map-section-kicker,
+  .reference-card-kicker,
+  .reference-strip-kicker,
+  .reference-mini-label,
+  .house-track
+) {
+  font-family: var(--font-legendary), var(--font-garamond), Georgia, serif;
 }
 
 .section-intro {

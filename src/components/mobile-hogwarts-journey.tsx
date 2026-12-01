@@ -186,12 +186,12 @@ export function MobileHogwartsJourney({
           transition={{ duration: 0.7, ease: REVEAL_EASE }}
           className="text-center"
         >
-          <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.26em] text-fg-brand">
+          <span className="font-legendary inline-flex items-center gap-1.5 text-[11px] font-normal uppercase tracking-[0.24em] text-fg-brand">
             <Compass size={12} /> The Grounds
           </span>
-          <h2 className="mt-2 font-serif text-3xl font-normal leading-tight text-zinc-100">
+          <h2 className="font-legendary mt-2 text-3xl font-normal leading-tight text-zinc-100">
             Beyond the{" "}
-            <em className="italic text-fg-brand">Castle Gates.</em>
+            <em className="font-serif italic text-fg-brand">Castle Gates.</em>
           </h2>
           <motion.div
             initial={{ scaleX: 0 }}
@@ -212,12 +212,12 @@ export function MobileHogwartsJourney({
             className="mb-6 flex items-end justify-between border-b border-white/15 pb-3"
           >
             <div>
-              <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
+              <span className="font-legendary inline-flex items-center gap-1.5 text-[11px] font-normal uppercase tracking-[0.2em] text-fg-brand">
                 <CalendarDays size={11} /> 01 / Event Timeline
               </span>
-              <h3 className="mt-1 font-serif text-2xl font-normal text-zinc-100">
+              <h3 className="font-legendary mt-1 text-2xl font-normal text-zinc-100">
                 Four days of{" "}
-                <em className="italic text-fg-brand">Technika.</em>
+                <em className="font-serif italic text-fg-brand">Technika.</em>
               </h3>
             </div>
             <Link
@@ -292,12 +292,12 @@ export function MobileHogwartsJourney({
             transition={{ duration: 0.7, ease: REVEAL_EASE }}
             className="relative"
           >
-            <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-fg-brand">
+            <span className="font-legendary inline-flex items-center gap-1.5 text-[11px] font-normal uppercase tracking-[0.2em] text-fg-brand">
               <Sparkles size={11} /> 02 / About Event
             </span>
-            <h3 className="mt-1.5 font-serif text-2xl font-normal leading-snug text-zinc-100">
+            <h3 className="font-legendary mt-1.5 text-2xl font-normal leading-snug text-zinc-100">
               Annual Tech Fest of{" "}
-              <em className="italic text-fg-brand">BIT Patna.</em>
+              <em className="font-serif italic text-fg-brand">BIT Patna.</em>
             </h3>
             <p className="mt-2.5 text-xs leading-relaxed text-zinc-200/90">
               BIT Patna&apos;s flagship festival celebrating innovation and
@@ -355,11 +355,11 @@ export function MobileHogwartsJourney({
             transition={{ duration: 0.7, ease: REVEAL_EASE }}
             className="relative"
           >
-            <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-fg-brand">
+            <span className="font-legendary inline-flex items-center gap-1.5 text-[11px] font-normal uppercase tracking-[0.2em] text-fg-brand">
               <Landmark size={11} /> 03 / About BIT Patna
             </span>
-            <h3 className="mt-1.5 font-serif text-2xl font-normal leading-snug text-zinc-100">
-              BIT Patna <em className="italic text-fg-brand">Campus</em>
+            <h3 className="font-legendary mt-1.5 text-2xl font-normal leading-snug text-zinc-100">
+              BIT Patna <em className="font-serif italic text-fg-brand">Campus</em>
             </h3>
             <p className="mt-2.5 text-xs leading-relaxed text-zinc-200/90">
               An extension of BIT Mesra fostering technical excellence, research

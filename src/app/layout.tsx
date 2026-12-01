@@ -59,6 +59,12 @@ const tasaOrbiter = localFont({
   display: "swap",
   weight: "400",
 });
+const legendary = localFont({
+  src: "../../public/fonts/Legendary.ttf",
+  variable: "--font-legendary",
+  display: "swap",
+  weight: "400",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -87,8 +93,9 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   formatDetection: { email: false, address: false, telephone: false },
   icons: {
-    icon: [{ url: "/images/hufflepuff.png", type: "image/png" }],
-    apple: [{ url: "/images/hufflepuff.png", type: "image/png" }],
+    icon: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
+    shortcut: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/logos/technika-default.svg", type: "image/svg+xml" }],
   },
   alternates: { canonical: absoluteUrl("/") },
   robots: {
@@ -144,15 +151,19 @@ export default function RootLayout({
       lang="en"
       data-house={theme}
       data-theme={themeAttributeForHouse(theme)}
-      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable}`}
+      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable} ${legendary.variable}`}
       suppressHydrationWarning
     >
       <head>
-        <link rel="icon" href="/images/hufflepuff.png" type="image/png" />
+        <link
+          rel="icon"
+          href="/logos/technika-default.svg"
+          type="image/svg+xml"
+        />
         <link
           rel="apple-touch-icon"
-          href="/images/hufflepuff.png"
-          type="image/png"
+          href="/logos/technika-default.svg"
+          type="image/svg+xml"
         />
         <script
           id="restore-house-theme"

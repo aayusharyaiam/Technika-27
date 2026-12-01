@@ -172,7 +172,7 @@ export function Experience({
             <WandSparks enabled={enabled} />
             <WandCursor />
             <MagicInteractions />
-            <div className="scroll-progress" aria-hidden="true" />
+            {/* <div className="scroll-progress" aria-hidden="true" /> */}
           </>
         )}
       </MagicContext.Provider>

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRegistrationArrival } from "@/components/registration-arrival";
 import { useUser } from "./use-user";
 import { NAV_ACTIONS } from "./nav-routes";
 
@@ -29,6 +31,8 @@ export function NavActions({
   onNavigate?: () => void;
 }) {
   const { user, loading } = useUser();
+  const pathname = usePathname();
+  const { enterCommonRoom } = useRegistrationArrival();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const size = variant === "mobile" ? "h-11 px-3" : "h-10 px-5";
 
@@ -57,7 +61,13 @@ export function NavActions({
     >
       <Link
         href={user ? NAV_ACTIONS.commonRoom.href : NAV_ACTIONS.signInHref}
-        onClick={onNavigate}
+        onClick={(e) => {
+          onNavigate?.();
+          if (user && pathname !== "/common-room") {
+            e.preventDefault();
+            void enterCommonRoom();
+          }
+        }}
         className={`${BASE} ${GHOST} ${size}`}
       >
         {NAV_ACTIONS.commonRoom.label}

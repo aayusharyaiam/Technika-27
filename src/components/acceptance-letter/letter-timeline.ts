@@ -93,8 +93,8 @@ export function buildLetterTimeline(root: HTMLElement, L: LetterLayout, fx: Lett
     .set(wobble, { rotation: 0 }, 0)
     .set(tipDrop, { scale: 0 }, 0)
     .set(drop, { opacity: 0, scale: 0.4, scaleX: 1, scaleY: 1 }, 0)
-    .set(inks.filter((el) => el.dataset.ink === "char"), { opacity: 0, filter: "blur(1.4px)" }, 0)
-    .set(inks.filter((el) => el.dataset.ink === "word"), { clipPath: "inset(-25% 100% -35% 0%)" }, 0)
+    .set(inks.filter((el) => el.dataset.ink === "char"), { opacity: 0 }, 0)
+    .set(inks.filter((el) => el.dataset.ink === "word"), { opacity: 0, clipPath: "inset(0% 100% 0% 0%)" }, 0)
     .set([name, sigText], { "--shineOn": 0, "--shine": "130%" }, 0)
     .set(nameMotes, { x: 0, y: 0, opacity: 0 }, 0)
     .set(crest, { opacity: 0, scale: 0.86 }, 0);
@@ -233,7 +233,7 @@ export function buildLetterTimeline(root: HTMLElement, L: LetterLayout, fx: Lett
       const d = it.group === "name" ? namePer : it.group === "comma" ? 0.12 : 0.13;
       const jitter = ((index * 7919) % 5) * 0.35 - 0.7;
       tl.to(quill, { x: it.x + it.w, y: base + jitter, duration: d, ease: "sine.inOut" }, t)
-        .to(it.el, { opacity: 1, filter: "blur(0px)", duration: Math.max(0.18, d * 1.8), ease: "power1.out" }, t + d * 0.1);
+        .to(it.el, { opacity: 1, duration: Math.max(0.18, d * 1.8), ease: "power1.out" }, t + d * 0.1);
       t += d;
     } else {
       const d = Math.max(0.03, (budget[it.group] ?? 1) * (it.w / (totals[it.group] ?? it.w)));
@@ -241,12 +241,14 @@ export function buildLetterTimeline(root: HTMLElement, L: LetterLayout, fx: Lett
       t += 0.045;
       tl.to(quill, { x: it.x + it.w, duration: d, ease: "none" }, t)
         .to(quill, { keyframes: { y: [base - 1.5, base + 1.2, base] }, duration: d, ease: "none" }, t)
-        .to(it.el, { clipPath: "inset(-25% -8% -35% 0%)", duration: d, ease: "none" }, t);
+        .to(it.el, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", duration: d, ease: "none" }, t)
+        .set(it.el, { clipPath: "none" }, t + d);
       t += d;
     }
     qx = it.x + it.w; qy = base; prevGroup = it.group;
   });
   const writingEnds = t;
+  tl.set(inks, { opacity: 1, clipPath: "none" }, writingEnds);
   const cycles = Math.ceil((writingEnds - 13.0) / 0.45);
   tl.to(wobble, { rotation: 2.2, duration: 0.45, ease: "sine.inOut", repeat: cycles % 2 ? cycles : cycles + 1, yoyo: true }, 13.0);
 

@@ -1,7 +1,6 @@
 "use client";
 
-import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useReducer, useRef, type ReactNode } from "react";
-import Link from "next/link";
+import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import { ArrowRight, SkipForward } from "lucide-react";
@@ -24,9 +23,9 @@ function reducer(state: ArrivalJourney | null, action: Action): ArrivalJourney |
   if (!state || action.type === "CANCEL") return null;
   if (action.type === "SYNC") {
     if ((action.userId && action.userId !== state.participant.id) || (!action.loading && !action.userId)) return null;
-    if (action.pathname !== state.from && action.pathname !== "/account") return null;
-    if (state.atDestination && action.pathname !== "/account") return null;
-    if (action.pathname === "/account") return state.phase === "letter" ? null : state.atDestination ? state : { ...state, atDestination: true };
+    if (action.pathname !== state.from && action.pathname !== "/common-room") return null;
+    if (state.atDestination && action.pathname !== "/common-room") return null;
+    if (action.pathname === "/common-room") return state.phase === "letter" ? null : state.atDestination ? state : { ...state, atDestination: true };
     return state;
   }
   if (action.type === "READY") {
@@ -41,8 +40,8 @@ function reducer(state: ArrivalJourney | null, action: Action): ArrivalJourney |
   return { ...state, phase: "travelling", skipped: state.skipped || action.skip };
 }
 
-type ArrivalContextValue = { journey: ArrivalJourney | null; active: boolean; begin: (participant: ArrivalParticipant) => void; roomReady: (participant: ArrivalParticipant) => void; cancel: () => void };
-const ArrivalContext = createContext<ArrivalContextValue>({ journey: null, active: false, begin: () => {}, roomReady: () => {}, cancel: () => {} });
+type ArrivalContextValue = { journey: ArrivalJourney | null; active: boolean; begin: (participant: ArrivalParticipant) => void; enterCommonRoom: (fallbackParticipant?: ArrivalParticipant) => Promise<void>; roomReady: (participant: ArrivalParticipant) => void; cancel: () => void };
+const ArrivalContext = createContext<ArrivalContextValue>({ journey: null, active: false, begin: () => {}, enterCommonRoom: async () => {}, roomReady: () => {}, cancel: () => {} });
 export const useRegistrationArrival = () => useContext(ArrivalContext);
 
 class LetterBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -56,18 +55,37 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
   const [journey, dispatch] = useReducer(reducer, null);
   const pathname = usePathname(), router = useRouter();
   const { user, loading } = useAuth();
-  const reduced = useReducedMotion() !== false;
+  const reduced = useReducedMotion() === true;
   const sequence = useRef(0), dialog = useRef<HTMLDialogElement>(null);
   const phase = journey?.phase, token = journey?.token, skipped = journey?.skipped;
   const identityChanged = Boolean(journey && ((user && user.id !== journey.participant.id) || (!loading && !user)));
-  const validRoute = !journey || ((pathname === journey.from || pathname === "/account") && (!journey.atDestination || pathname === "/account") && !(phase === "letter" && pathname === "/account"));
+  const validRoute = !journey || ((pathname === journey.from || pathname === "/common-room") && (!journey.atDestination || pathname === "/common-room") && !(phase === "letter" && pathname === "/common-room"));
   const active = Boolean(journey && phase !== "complete" && !identityChanged && validRoute);
   const begin = useCallback((participant: ArrivalParticipant) => {
     dispatch({ type: "START", journey: { token: ++sequence.current, from: pathname, participant, phase: "letter", skipped: false, atDestination: false } });
-    router.prefetch("/account");
+    router.prefetch("/common-room");
     // Preload code and the assigned crest, not a second WebGL canvas or another house.
     void import("./common-room/room-assets").then((assets) => assets.preloadRoom(participant.house)).catch(() => {});
   }, [pathname, router]);
+  const enterCommonRoom = useCallback(async (fallbackParticipant?: ArrivalParticipant) => {
+    if (fallbackParticipant) {
+      begin(fallbackParticipant);
+      return;
+    }
+    try {
+      const response = await fetch("/api/common-room/arrival", { cache: "no-store" });
+      if (response.ok) {
+        const result = (await response.json()) as { status?: string; participant?: ArrivalParticipant };
+        if (result?.status === "ready" && result.participant) {
+          begin(result.participant);
+          return;
+        }
+      }
+    } catch {
+      /* fallback below navigates directly */
+    }
+    router.push("/common-room");
+  }, [begin, router]);
   const roomReady = useCallback(({ id, displayName, house }: ArrivalParticipant) => dispatch({ type: "READY", participant: { id, displayName, house } }), []);
   const cancel = useCallback(() => dispatch({ type: "CANCEL" }), []);
   const finish = useCallback((token: number) => dispatch({ type: "FINISH", token }), []);
@@ -76,21 +94,25 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
   useEffect(() => { dispatch({ type: "SYNC", pathname, userId: user?.id, loading }); }, [pathname, user?.id, loading]);
   useEffect(() => {
     if (phase !== "travelling") return;
-    router.replace("/account"); router.refresh();
-  }, [phase, token, router]);
+    if (pathname === "/common-room") {
+      dispatch({ type: "CANCEL" });
+      return;
+    }
+    window.location.assign("/common-room");
+  }, [phase, pathname]);
   useEffect(() => { if (phase === "revealing" && (reduced || skipped) && token !== undefined) finish(token); }, [phase, token, reduced, skipped, finish]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
     const element = dialog.current!;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    element.showModal();
+    if (!element.open) element.showModal();
     element.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
     return () => { element.close(); document.body.style.overflow = overflow; };
   }, [active]);
   useEffect(() => { if (phase === "complete") document.getElementById("main-content")?.focus({ preventScroll: true }); }, [phase]);
 
-  return <ArrivalContext.Provider value={{ journey, active, begin, roomReady, cancel }}>
+  return <ArrivalContext.Provider value={{ journey, active, begin, enterCommonRoom, roomReady, cancel }}>
     {children}
     {active && journey && <dialog ref={dialog} className={styles.stage} aria-label="Your acceptance letter" data-testid="registration-arrival" data-house={journey.participant.house} data-phase={phase} data-motion={!reduced} data-lenis-prevent onCancel={(event) => { event.preventDefault(); travel(true); }}>
       <LetterBoundary key={journey.token}><Suspense fallback={<div className={styles.loading}><p>Preparing your acceptance letter…</p></div>}>
@@ -100,7 +122,17 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
       <footer className={styles.continue}>
         {/* During the letter, its own CTA leads on; the status stays announced for screen readers. */}
         <p role="status" className={phase === "letter" ? styles.srOnly : undefined}>{phase === "letter" ? "Registration confirmed. Read at your own pace." : phase === "travelling" ? "Your registration is safe. Opening your verified Common Room…" : `Welcome home, ${journey.participant.displayName}.`}</p>
-        {phase === "letter" ? null : <Link href="/account" data-no-transition>Taking too long? Open your room directly <ArrowRight size={15} /></Link>}
+        {phase === "letter" ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              cancel();
+              if (pathname !== "/common-room") window.location.assign("/common-room");
+            }}
+          >
+            Taking too long? Open your room directly <ArrowRight size={15} />
+          </button>
+        )}
       </footer>
     </dialog>}
   </ArrivalContext.Provider>;

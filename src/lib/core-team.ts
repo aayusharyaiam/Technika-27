@@ -163,6 +163,15 @@ export const designDraftingTeam: CoreMember[] = [
     url: "https://www.instagram.com/pri.sha_1505/",
   },
   {
+    image: "https://i.ibb.co/v4XscF9Z/Kanan-Kotwani.jpg",
+    title: "Kanan Kotwani",
+    subtitle: "HEAD",
+    handle: "@_",
+    borderColor: "#3498DB",
+    gradient: "linear-gradient(145deg, #3498DB, #E74C3C)",
+    url: "",
+  },
+  {
     image: "https://i.ibb.co/rfqCBj1V/Shreya-Kumari.webp",
     title: "Shreya Kumari",
     subtitle: "CO-HEAD",
@@ -270,6 +279,15 @@ export const eventManagementTeam: CoreMember[] = [
 // VENUE MANAGEMENT TEAM
 export const venueManagementTeam: CoreMember[] = [
   {
+    image: "https://i.ibb.co/JwnL6rxs/Anjali-Singh.jpg",
+    title: "Anjali Singh",
+    subtitle: "HEAD",
+    handle: "@anjali_singh_1205",
+    borderColor: "#2196F3",
+    gradient: "linear-gradient(145deg, #2196F3, #FF9800)",
+    url: "https://www.instagram.com/anjali_singh_1205/",
+  },
+  {
     image: "https://i.ibb.co/KjfYtK32/Divyansh-Saverneya.jpg",
     title: "Divyansh Saverneya",
     subtitle: "CO-HEAD",
@@ -301,8 +319,8 @@ export const venueManagementTeam: CoreMember[] = [
 // PUBLICITY TEAM
 export const publicityTeam: CoreMember[] = [
   {
-    image: "https://i.ibb.co/hJcTskK8/Soumya-Sharma.jpg",
-    title: "Soumya",
+    image: "https://i.ibb.co/YTJj39Pm/Soumya-Sharma.jpg",
+    title: "Soumya Sharma",
     subtitle: "HEAD",
     handle: "@altron.24",
     borderColor: "#795548",
@@ -359,6 +377,15 @@ export const publicityTeam: CoreMember[] = [
 // PRESS & MEDIA TEAM
 export const pressMediaTeam: CoreMember[] = [
   {
+    image: "https://i.ibb.co/Y7MDZCvt/Avi-Singh.webp",
+    title: "Avi Singh",
+    subtitle: "HEAD",
+    handle: "@avi.singh6451",
+    borderColor: "#00BCD4",
+    gradient: "linear-gradient(145deg, #00BCD4, #FF5722)",
+    url: "https://www.instagram.com/avi.singh6451?cnvx=YXJwYzRlNWticjFz",
+  },
+  {
     image: "https://i.ibb.co/q3WdkSZ6/Snigddha.jpg",
     title: "Snigddha",
     subtitle: "CO-HEAD",
@@ -381,7 +408,16 @@ export const pressMediaTeam: CoreMember[] = [
 // LOGISTICS TEAM
 export const logisticsTeam: CoreMember[] = [
   {
-    image: "https://i.ibb.co/39wLQfJg/Priyanshu-Kumar.png",
+    image: "https://i.ibb.co/h0djZbK/Ashish-Singh.webp",
+    title: "Ashish Singh",
+    subtitle: "HEAD",
+    handle: "@as_h_ish",
+    borderColor: "#009688",
+    gradient: "linear-gradient(145deg, #009688, #8BC34A)",
+    url: "https://www.instagram.com/as_h_ish/",
+  },
+  {
+    image: "https://i.ibb.co/bjL1Y7R7/Priyanshu.jpg",
     title: "Priyanshu",
     subtitle: "CO-HEAD",
     handle: "@areyyrpriyanshu",
@@ -442,6 +478,15 @@ export const foodCateringTeam: CoreMember[] = [
 
 // CULTURAL MANAGEMENT TEAM
 export const culturalManagementTeam: CoreMember[] = [
+  {
+    image: "https://i.ibb.co/k2hpfbZ7/Aditi-Shrivastav.jpg",
+    title: "Aditi Shrivastav",
+    subtitle: "HEAD",
+    handle: "@aditi_shrivastava2728",
+    borderColor: "#FF6B6B",
+    gradient: "linear-gradient(145deg, #FF6B6B, #4ECDC4)",
+    url: "https://www.instagram.com/aditi_shrivastava2728?dmpr=MXMwNGhienc2bmxudQ==",
+  },
   {
     image: "https://i.ibb.co/Y7FT0t1g/Sarthak-Routh.jpg",
     title: "Sarthak Routh",

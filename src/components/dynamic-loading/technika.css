@@ -33,7 +33,13 @@
 
 .tk-wordmark {
   display: inline-block;
-  font-family: var(--tk-font, var(--font-harryp), var(--font-garamond), Georgia, serif);
+  font-family: var(
+    --tk-font,
+    var(--font-harryp),
+    var(--font-garamond),
+    Georgia,
+    serif
+  );
   font-weight: var(--tk-weight, 400);
   letter-spacing: var(--tk-tracking, 0.03em);
   /* HarryP ships one weight (400) – never fake a bold that breaks outline alignment */
@@ -183,13 +189,16 @@
 
 .tk-stripes {
   --stripe: var(--tk-stripe, #080808);
-  --gap: var(--tk-stripe-gap, rgb(38 38 42 / 0.36));
+  /* dark, see-through gap: black at ~45% so the page shows through, but darker */
+  --gap: var(--tk-stripe-gap, rgb(0 0 0 / 0.55));
   --period: var(--tk-stripe-period, 10px);
+  /* where the solid stripe ends, as a fraction of the period (lower = wider gap) */
+  --solid-end: var(--tk-stripe-solid, 0.78);
   background-image: repeating-linear-gradient(
     var(--tk-stripe-angle, 113deg),
     var(--stripe) 0,
-    var(--stripe) calc(var(--period) * 0.84),
-    var(--gap) calc(var(--period) * 0.89),
+    var(--stripe) calc(var(--period) * var(--solid-end)),
+    var(--gap) calc(var(--period) * (var(--solid-end) + 0.05)),
     var(--gap) calc(var(--period) * 0.96),
     var(--stripe) var(--period)
   );
