@@ -59,6 +59,12 @@ const tasaOrbiter = localFont({
   display: "swap",
   weight: "400",
 });
+const legendary = localFont({
+  src: "../../public/fonts/Legendary.ttf",
+  variable: "--font-legendary",
+  display: "swap",
+  weight: "400",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -145,7 +151,7 @@ export default function RootLayout({
       lang="en"
       data-house={theme}
       data-theme={themeAttributeForHouse(theme)}
-      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable}`}
+      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable} ${legendary.variable}`}
       suppressHydrationWarning
     >
       <head>

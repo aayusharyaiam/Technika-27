@@ -340,10 +340,23 @@ export default function AcceptanceLetter({
     return () => clearTimeout(t);
   }, []);
 
-  // Build (or rebuild on resize / late font load) the one master timeline, keeping its progress.
+  const [measureTick, setMeasureTick] = useState(0);
+
+  // Build the master timeline once fonts (or timeout) and layout geometry are ready.
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !ready) return;
+    // Wait until the enclosing <dialog> is open so offsetIn() measures real boxes.
+    if (node.offsetWidth === 0 || node.offsetHeight === 0) {
+      const ro = new ResizeObserver(() => {
+        if (node.offsetWidth > 0 && node.offsetHeight > 0) {
+          ro.disconnect();
+          setMeasureTick((n) => n + 1);
+        }
+      });
+      ro.observe(node);
+      return () => ro.disconnect();
+    }
     const context = gsap.context(() => {
       const tl = buildLetterTimeline(node, layout, fx, {
         curl: tier !== "mobile",
@@ -370,7 +383,7 @@ export default function AcceptanceLetter({
       timeline.current = null;
       context.revert();
     };
-  }, [ready, fontsLoaded, layout, tier, reduced, token, name, fx]);
+  }, [ready, measureTick, layout, tier, reduced, token, name, fx]);
 
   // The Common Room has loaded: complete the reveal immediately.
   useEffect(() => {

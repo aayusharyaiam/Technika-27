@@ -474,7 +474,7 @@ export default function ParticleLogo({
       octx.drawImage(img, 0, 0, off.width, off.height);
 
       const rect = canvas.getBoundingClientRect();
-      const count = particles || (rect.width < 640 ? 3500 : 14000);
+      const count = particles || (rect.width < 640 ? 8000 : 14000);
       P = extractPoints(octx.getImageData(0, 0, off.width, off.height), count);
       if (!P) return;
       layout(); // works out the scale from the logo's shape

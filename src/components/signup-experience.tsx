@@ -359,9 +359,16 @@ export function SignupExperience({
     "/dashboard" | "/login" | null
   >(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [landing, setLanding] = useState<LandingPreference | null>(() =>
-    getLandingPreference(),
-  );
+  const [landing, setLanding] = useState<LandingPreference | null>(() => {
+    if (typeof window !== "undefined") {
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next === "/common-room") return "common-room";
+      if (next === "/dashboard") return "great-hall";
+    }
+    return getLandingPreference();
+  });
+  const landingRef = useRef<LandingPreference | null>(landing);
+  const pickedLanding = useRef(false);
   const [assignedHouse, setAssignedHouse] = useState<CanonicalHouse | null>(
     null,
   );
@@ -503,7 +510,14 @@ export function SignupExperience({
       normalizeHouse(knownHouse) || (await resolveHouse(client, userId));
     if (!mounted.current) return;
 
-    if (isSignup) {
+    const target = pickedLanding.current
+      ? resolveLandingPath(landingRef.current)
+      : resolveLandingPath();
+
+    if (isSignup || target === "/common-room") {
+      if (!isSignup) {
+        void syncHouseMetadata(client, house, knownHouse);
+      }
       const controller = new AbortController();
       verification.current = controller;
       const timeout = setTimeout(() => controller.abort(), 30_000);
@@ -549,6 +563,10 @@ export function SignupExperience({
       } catch (err) {
         console.warn("[signup] arrival verification failed:", err);
         if (!mounted.current) return;
+        if (!isSignup) {
+          window.location.assign(target);
+          return;
+        }
         setAssignedHouse(null);
         setHatMood("idle");
         setHatSpeech(
@@ -576,8 +594,7 @@ export function SignupExperience({
     void syncHouseMetadata(client, house, knownHouse);
 
     timerRef.current = setTimeout(() => {
-      router.push(resolveLandingPath());
-      router.refresh();
+      window.location.assign(target);
     }, delay);
   };
 
@@ -1338,6 +1355,8 @@ export function SignupExperience({
                           disabled={disabled}
                           aria-pressed={active}
                           onClick={() => {
+                            pickedLanding.current = true;
+                            landingRef.current = value;
                             setLanding(value);
                             setLandingPreference(value);
                           }}

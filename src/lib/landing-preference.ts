@@ -32,7 +32,10 @@ export function setLandingPreference(v: LandingPreference): void {
 
 /** Resolves the post-sign-in destination: explicit ?next= wins, then the
  *  saved preference, then the Great Hall dashboard. */
-export function resolveLandingPath(): string {
+export function resolveLandingPath(
+  explicit?: LandingPreference | null,
+): string {
+  if (explicit) return LANDING_ROUTES[explicit];
   if (typeof window !== "undefined") {
     const next = new URLSearchParams(window.location.search).get("next");
     if (next && next.startsWith("/") && !next.startsWith("//")) return next;

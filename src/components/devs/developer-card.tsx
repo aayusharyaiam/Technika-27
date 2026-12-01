@@ -86,31 +86,31 @@ const initials = (name: string) =>
 
 /* ───────────── card ───────────── */
 
-export function DeveloperCard({ dev }: { dev: Developer }) {
+export function DeveloperCard({
+  dev,
+  index = 0,
+}: {
+  dev: Developer;
+  index?: number;
+}) {
   const reduced = useReducedMotion() ?? false;
   const ref = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
+  const [flipping, setFlipping] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [tilting, setTilting] = useState(false);
   const [flashKey, setFlashKey] = useState(0);
 
-  // Tilt and spotlight follow the pointer
+  // 3D tilt and spotlight follow the pointer on hover; reset cleanly to crisp 2D at rest
   const tiltX = useMotionValue(0);
   const tiltY = useMotionValue(0);
   const rotateX = useSpring(tiltX, { stiffness: 220, damping: 22, mass: 0.5 });
   const rotateY = useSpring(tiltY, { stiffness: 220, damping: 22, mass: 0.5 });
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
-  const spotlight = useMotionTemplate`radial-gradient(340px circle at ${mx}px ${my}px, color-mix(in srgb, var(--dev-mid) 22%, transparent), transparent 70%)`;
-  const photoX = useTransform(rotateY, [-8, 8], [-8, 8]);
-  const photoY = useTransform(rotateX, [-6, 6], [6, -6]);
-
-  // Flip
-  const flip = useSpring(0, { stiffness: 120, damping: 16, mass: 0.9 });
-  useEffect(() => {
-    const target = flipped ? 180 : 0;
-    if (reduced) flip.jump(target);
-    else flip.set(target);
-  }, [flipped, reduced, flip]);
+  const spotlight = useMotionTemplate`radial-gradient(320px circle at ${mx}px ${my}px, color-mix(in srgb, var(--dev-mid) 22%, transparent), transparent 70%)`;
+  const photoX = useTransform(rotateY, [-8, 8], [-6, 6]);
+  const photoY = useTransform(rotateX, [-6, 6], [5, -5]);
 
   const { display, run } = useScramble(dev.name);
 
@@ -119,6 +119,7 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
   const typedBio = useTyped(bio, { play: flipped, delay: 0.55, cps: 45 });
 
   const toggle = useCallback(() => {
+    setFlipping(true);
     setFlipped((f) => !f);
     setFlashKey((k) => k + 1);
   }, []);
@@ -126,6 +127,7 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
   const onPointerEnter = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "touch") return;
     setHovered(true);
+    if (!reduced) setTilting(true);
     run(0.65);
   };
 
@@ -137,6 +139,7 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
     mx.set(px);
     my.set(py);
     if (reduced) return;
+    if (!tilting) setTilting(true);
     tiltY.set((px / r.width - 0.5) * 16);
     tiltX.set((0.5 - py / r.height) * 12);
   };
@@ -147,7 +150,26 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
     tiltY.set(0);
   };
 
-  // Clicking anywhere on the card flips it, except on links and buttons
+  // Drop 3D perspective layer once springs settle back to 0 so resting text stays razor sharp
+  const maybeSettle = useCallback(() => {
+    if (
+      !hovered &&
+      Math.abs(rotateX.get()) < 0.04 &&
+      Math.abs(rotateY.get()) < 0.04
+    ) {
+      setTilting(false);
+    }
+  }, [hovered, rotateX, rotateY]);
+
+  useEffect(() => {
+    const offX = rotateX.on("change", maybeSettle);
+    const offY = rotateY.on("change", maybeSettle);
+    return () => {
+      offX();
+      offY();
+    };
+  }, [rotateX, rotateY, maybeSettle]);
+
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("a, button")) return;
     toggle();
@@ -162,13 +184,23 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
       } as CSSProperties)
     : undefined;
 
+  const isTilt3d = !reduced && (hovered || tilting);
+  const isFlip3d = !reduced && (flipped || flipping);
+
   return (
     <motion.div
       ref={ref}
       role="group"
       aria-label={`${dev.name}, developer`}
       style={houseVars}
-      viewport={{ once: true, amount: 0.4 }}
+      initial={reduced ? false : { opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{
+        duration: 0.45,
+        delay: 0.14 + (index % 3) * 0.07,
+        ease: EASE,
+      }}
       onViewportEnter={() => run(0.9)}
       onPointerEnter={onPointerEnter}
       onPointerMove={onPointerMove}
@@ -177,35 +209,40 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
       className="relative cursor-pointer [-webkit-tap-highlight-color:transparent]"
     >
       <motion.div
-        style={{ rotateX, rotateY, transformPerspective: 1100 }}
-        whileTap={{ scale: 0.985 }}
+        style={
+          isTilt3d ? { rotateX, rotateY, transformPerspective: 1100 } : undefined
+        }
+        whileTap={reduced ? undefined : { scale: 0.985 }}
         className="relative"
       >
-        {/* house-coloured glow behind the card */}
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute -inset-3 -z-10 rounded-[28px] blur-2xl"
-          style={{
-            background:
-              "linear-gradient(135deg, var(--dev-top), var(--dev-bot))",
-          }}
-          initial={false}
-          animate={{ opacity: hovered ? 0.3 : 0 }}
-          transition={{ duration: 0.4 }}
-        />
-
         <motion.div
           className="grid"
-          style={{
-            rotateY: flip,
-            transformPerspective: 1100,
-            transformStyle: "preserve-3d",
+          initial={false}
+          animate={reduced ? undefined : { rotateY: flipped ? 180 : 0 }}
+          transition={{ type: "spring", stiffness: 160, damping: 20, mass: 0.9 }}
+          onAnimationComplete={() => {
+            setFlipping(false);
+            maybeSettle();
           }}
+          style={
+            isFlip3d
+              ? {
+                  transformPerspective: 1100,
+                  transformStyle: "preserve-3d",
+                }
+              : undefined
+          }
         >
           {/* ───── front ───── */}
           <div
             className="col-start-1 row-start-1"
-            style={FACE}
+            style={
+              isFlip3d
+                ? FACE
+                : flipped
+                  ? { display: "none" }
+                  : undefined
+            }
             aria-hidden={flipped}
           >
             <Frame>
@@ -215,16 +252,22 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
                 right={dev.year}
                 snitch={hovered}
               />
-              <Photo dev={dev} hovered={hovered} x={photoX} y={photoY} />
+              <Photo
+                dev={dev}
+                hovered={hovered}
+                active3d={isTilt3d}
+                x={photoX}
+                y={photoY}
+              />
 
-              <div className="flex flex-1 flex-col p-4 sm:p-5">
-                <h3 className="font-mono text-xl font-semibold tracking-tight text-slate-50 sm:text-[22px]">
+              <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+                <h3 className="font-mono text-base font-semibold tracking-tight text-slate-50 sm:text-lg">
                   <span className="sr-only">{dev.name}</span>
                   <motion.span aria-hidden>{display}</motion.span>
                 </h3>
 
                 <ul
-                  className="mt-3 flex flex-wrap gap-1.5"
+                  className="mt-2 flex flex-wrap gap-1"
                   aria-label="Contributions"
                 >
                   {dev.contribution.map((c) => (
@@ -236,7 +279,7 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
                         stiffness: 400,
                         damping: 20,
                       }}
-                      className="rounded-md border px-2 py-1 font-mono text-[11px]"
+                      className="rounded border px-1.5 py-0.5 font-mono text-[10px]"
                       style={{
                         borderColor:
                           "color-mix(in srgb, var(--dev-mid) 35%, transparent)",
@@ -254,9 +297,9 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
 
                 <CodeBlock dev={dev} />
 
-                <div className="mt-4 flex items-center gap-2">
+                <div className="mt-3 flex items-center gap-1.5">
                   <motion.ul
-                    className="flex flex-wrap gap-2"
+                    className="flex flex-wrap gap-1.5"
                     variants={SOCIAL_LIST}
                     initial="hidden"
                     whileInView="show"
@@ -279,9 +322,9 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
                     tabIndex={flipped ? -1 : 0}
                     aria-pressed={flipped}
                     aria-label={`Open README for ${dev.name}`}
-                    className={`ml-auto inline-flex items-center gap-1.5 rounded-md border border-white/10 px-2.5 py-1.5 font-mono text-[11px] text-slate-400 transition-colors hover:border-white/25 hover:text-slate-100 ${FOCUS}`}
+                    className={`ml-auto inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 font-mono text-[10px] text-slate-400 transition-colors hover:border-white/25 hover:text-slate-100 ${FOCUS}`}
                   >
-                    <RotateCw className="h-3 w-3" aria-hidden />
+                    <RotateCw className="h-2.5 w-2.5" aria-hidden />
                     README
                   </button>
                 </div>
@@ -292,13 +335,19 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
           {/* ───── back ───── */}
           <div
             className="col-start-1 row-start-1"
-            style={{ ...FACE, transform: "rotateY(180deg)" }}
+            style={
+              isFlip3d
+                ? { ...FACE, transform: "rotateY(180deg)" }
+                : flipped
+                  ? undefined
+                  : { display: "none" }
+            }
             aria-hidden={!flipped}
           >
             <Frame>
               <TopBar filename="README.md" right={dev.year} snitch={false} />
               <motion.div
-                className="flex flex-1 flex-col gap-3 p-4 font-mono text-[12px] leading-5 sm:p-5"
+                className="flex flex-1 flex-col gap-2 p-3 font-mono text-[11px] leading-[1.15rem] sm:p-3.5"
                 variants={BACK_PARENT}
                 initial={false}
                 animate={flipped ? "show" : "hide"}
@@ -308,7 +357,7 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
                 </motion.p>
                 <motion.p
                   variants={BACK_LINE}
-                  className="min-h-[5.5rem] text-slate-200"
+                  className="min-h-[4rem] text-slate-200"
                 >
                   <motion.span>{typedBio}</motion.span>
                   <BlinkCursor className="text-[color:var(--dev-top)]" />
@@ -344,14 +393,14 @@ export function DeveloperCard({ dev }: { dev: Developer }) {
 
                 <motion.div
                   variants={BACK_LINE}
-                  className="mt-auto flex justify-end pt-2"
+                  className="mt-auto flex justify-end pt-1"
                 >
                   <button
                     type="button"
                     onClick={toggle}
                     tabIndex={flipped ? 0 : -1}
                     aria-label={`Close README for ${dev.name}`}
-                    className={`inline-flex items-center gap-1.5 rounded-md border border-white/10 px-2.5 py-1.5 text-[11px] text-slate-400 transition-colors hover:border-white/25 hover:text-slate-100 ${FOCUS}`}
+                    className={`inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[10px] text-slate-400 transition-colors hover:border-white/25 hover:text-slate-100 ${FOCUS}`}
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden />
                     Back
@@ -431,18 +480,18 @@ function TopBar({
   snitch: boolean;
 }) {
   return (
-    <div className="relative flex items-center gap-3 border-b border-white/[0.06] px-4 py-2.5 font-mono text-[11px] text-slate-500">
-      <span className="flex gap-1.5" aria-hidden>
+    <div className="relative flex items-center gap-2.5 border-b border-white/[0.06] px-3 py-2 font-mono text-[10px] text-slate-500">
+      <span className="flex gap-1" aria-hidden>
         <span
-          className="block h-2.5 w-2.5 rounded-full"
+          className="block h-2 w-2 rounded-full"
           style={{ background: "var(--dev-top)" }}
         />
         <span
-          className="block h-2.5 w-2.5 rounded-full"
+          className="block h-2 w-2 rounded-full"
           style={{ background: "var(--dev-mid)" }}
         />
         <span
-          className="block h-2.5 w-2.5 rounded-full"
+          className="block h-2 w-2 rounded-full"
           style={{ background: "var(--dev-bot)" }}
         />
       </span>
@@ -482,11 +531,13 @@ function TopBar({
 function Photo({
   dev,
   hovered,
+  active3d,
   x,
   y,
 }: {
   dev: Developer;
   hovered: boolean;
+  active3d: boolean;
   x: MotionValue<number>;
   y: MotionValue<number>;
 }) {
@@ -494,46 +545,19 @@ function Photo({
     ? dev.house[0].toUpperCase() + dev.house.slice(1)
     : null;
   return (
-    <div className="px-4 pt-4">
-      <div className="relative aspect-[5/4] overflow-hidden rounded-xl bg-[#0d1018] ring-1 ring-white/10">
-        {/* the photo drifts a little against the tilt */}
+    <div className="px-3 pt-3">
+      <div className="relative aspect-square overflow-hidden rounded-lg bg-[#0d1018] ring-1 ring-white/10">
         <motion.div
-          className="absolute -inset-3"
-          style={{ x, y }}
+          className="absolute inset-0"
+          style={active3d ? { x, y } : undefined}
           initial={false}
-          animate={{
-            scale: hovered ? 1.06 : 1,
-            filter: hovered
-              ? "saturate(1.15) brightness(1.05)"
-              : "saturate(0.7) brightness(0.82)",
-          }}
-          transition={{ duration: 0.5, ease: EASE }}
+          animate={{ scale: hovered ? 1.07 : 1 }}
+          transition={{ duration: 0.4, ease: EASE }}
         >
           <Avatar dev={dev} />
         </motion.div>
 
-        {/* house-coloured duotone that lifts on hover */}
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 mix-blend-color"
-          style={{
-            background:
-              "linear-gradient(180deg, var(--dev-top), var(--dev-bot))",
-          }}
-          initial={false}
-          animate={{ opacity: hovered ? 0 : 0.28 }}
-          transition={{ duration: 0.5 }}
-        />
-        {/* scanlines */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.12]"
-          style={{
-            backgroundImage:
-              "repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px)",
-          }}
-        />
-        {/* scan beam */}
+        {/* scan beam on hover */}
         <motion.div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 h-16"
@@ -586,7 +610,7 @@ function Brackets({ active }: { active: boolean }) {
           className={`pointer-events-none absolute h-4 w-4 ${cls}`}
           style={{ borderColor: "var(--dev-top)" }}
           initial={false}
-          animate={{ opacity: active ? 1 : 0.4, scale: active ? 1 : 0.8 }}
+          animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.85 }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
         />
       ))}
@@ -625,7 +649,7 @@ function Avatar({ dev }: { dev: Developer }) {
       alt={`Portrait of ${dev.name}`}
       fill
       sizes="(min-width: 1280px) 380px, (min-width: 640px) 46vw, 92vw"
-      className="object-cover object-top"
+      className="object-cover object-center"
       onError={() => setFailed(true)}
     />
   );
@@ -697,7 +721,7 @@ function CodeBlock({ dev }: { dev: Developer }) {
 
   return (
     <div
-      className="mt-4 overflow-hidden rounded-lg border border-white/[0.06] bg-black/30 py-2.5 font-mono text-[12px] leading-5 text-slate-300"
+      className="mt-2.5 overflow-hidden rounded-lg border border-white/[0.06] bg-black/30 py-1.5 font-mono text-[11px] leading-[1.15rem] text-slate-300"
       role="group"
       aria-label={`Branch ${dev.branch}, ${dev.year}`}
     >
@@ -705,11 +729,11 @@ function CodeBlock({ dev }: { dev: Developer }) {
         <div key={i} className="flex">
           <span
             aria-hidden
-            className="w-8 shrink-0 select-none pr-3 text-right text-slate-700"
+            className="w-7 shrink-0 select-none pr-2.5 text-right text-slate-700"
           >
             {i + 1}
           </span>
-          <span className={row.indent ? "pl-4" : ""}>{row.node}</span>
+          <span className={row.indent ? "pl-3" : ""}>{row.node}</span>
         </div>
       ))}
     </div>
@@ -740,12 +764,12 @@ function SocialLink({
         rel={isMail ? undefined : "noopener noreferrer"}
         aria-label={`${name} on ${label}`}
         tabIndex={focusable ? 0 : -1}
-        whileHover={{ y: -3, scale: 1.08 }}
+        whileHover={{ y: -2, scale: 1.08 }}
         whileTap={{ scale: 0.92 }}
         transition={{ type: "spring", stiffness: 400, damping: 18 }}
-        className={`flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition-colors hover:border-[color:var(--dev-mid)] hover:text-[color:var(--dev-top)] ${FOCUS}`}
+        className={`flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-slate-400 transition-colors hover:border-[color:var(--dev-mid)] hover:text-[color:var(--dev-top)] ${FOCUS}`}
       >
-        <Icon className="h-4 w-4" aria-hidden />
+        <Icon className="h-3.5 w-3.5" aria-hidden />
       </motion.a>
       <span
         aria-hidden

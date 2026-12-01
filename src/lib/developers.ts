@@ -18,7 +18,7 @@ export type DeveloperSocial = {
 export type Developer = {
   slug: string;
   name: string;
-  /** Path inside /public, e.g. "/devs/aarav-sharma.jpg". An initials avatar shows if it is missing or fails to load. */
+  /** Path inside /public, e.g. "/images/devs/virat.webp". An initials avatar shows if it is missing or fails to load. */
   photo?: string;
   /** What they built on the site: "Frontend", "Backend", "UI/UX", "DevOps"... Each one becomes a tag and a commit line. */
   contribution: string[];
@@ -38,92 +38,59 @@ export type Developer = {
  * ─────────────────────────────────────────────────────────────── */
 export const developers: Developer[] = [
   {
-    slug: "aarav-sharma",
-    name: "Aarav Sharma",
-    photo: "/devs/aarav-sharma.jpg",
-    contribution: ["Frontend", "Animations"],
-    branch: "CSE",
-    year: "3rd Year",
-    house: "gryffindor",
+    slug: "virxt-19",
+    name: "Virat",
+    photo: "/images/devs/virat.webp",
+    contribution: ["Frontend", "Animations", "UI/UX", "Backend"],
+    branch: "AI&ML",
+    year: "2nd Year",
+    house: "hufflepuff",
     bio: "Turns Figma spells into pixel-perfect React. Believes 60fps is the minimum.",
     socials: [
-      { kind: "github", href: "https://github.com/aarav-sharma" },
-      { kind: "linkedin", href: "https://linkedin.com/in/aarav-sharma" },
-      { kind: "instagram", href: "https://instagram.com/aarav.sharma" },
-      { kind: "portfolio", href: "https://aarav.dev" },
-      { kind: "email", href: "aarav@example.com" },
+      { kind: "github", href: "https://github.com/Virxt-18" },
+      {
+        kind: "linkedin",
+        href: "https://www.linkedin.com/in/virat-m-62a710390/",
+      },
+      { kind: "instagram", href: "https://instagram.com/vir_x_t" },
+      { kind: "email", href: "demonvirat1980@gmail.com" },
     ],
   },
   {
-    slug: "ananya-singh",
-    name: "Ananya Singh",
-    photo: "/devs/ananya-singh.jpg",
-    contribution: ["Backend", "Database"],
-    branch: "IT",
-    year: "3rd Year",
+    slug: "kk-jha",
+    name: "Krishankant Jha",
+    photo: "/images/devs/kk.webp",
+    contribution: ["Backend", "Database", "Frontend"],
+    branch: "CSE",
+    year: "2nd Year",
     house: "slytherin",
     bio: "Keeps every request, row and rate limit in line. Sleeps well because of migrations.",
     socials: [
-      { kind: "github", href: "https://github.com/ananya-singh" },
-      { kind: "linkedin", href: "https://linkedin.com/in/ananya-singh" },
-      { kind: "email", href: "ananya@example.com" },
+      { kind: "github", href: "https://github.com/KK301-DEBUG" },
+      {
+        kind: "linkedin",
+        href: "https://www.linkedin.com/in/krishankant-jha-kk00001?utm_source=share_via&utm_content=profile&utm_medium=member_android",
+      },
+      {
+        kind: "instagram",
+        href: "https://www.instagram.com/thek.krisshhh?jplx=ZDNlZDc0MzIxNw==",
+      },
     ],
   },
   {
-    slug: "rohan-verma",
-    name: "Rohan Verma",
-    photo: "/devs/rohan-verma.jpg",
-    contribution: ["UI/UX", "Design System"],
-    branch: "ECE",
-    year: "4th Year",
+    slug: "aditya-shrivastava",
+    name: "Aditya Shrivastava",
+    photo: "/images/devs/aditya.webp",
+    contribution: ["QA", "Design System"],
+    branch: "CSE",
+    year: "2nd Year",
     house: "ravenclaw",
     bio: "Draws the castle before anyone writes a line of code, then argues about the spacing.",
     socials: [
-      { kind: "linkedin", href: "https://linkedin.com/in/rohan-verma" },
-      { kind: "instagram", href: "https://instagram.com/rohan.designs" },
-      { kind: "portfolio", href: "https://rohan.design" },
-    ],
-  },
-  {
-    slug: "priya-kumari",
-    name: "Priya Kumari",
-    photo: "/devs/priya-kumari.jpg",
-    contribution: ["Frontend", "SEO"],
-    branch: "CSE",
-    year: "2nd Year",
-    house: "hufflepuff",
-    bio: "Makes pages load fast enough that even Peeves gives up waiting.",
-    socials: [
-      { kind: "github", href: "https://github.com/priya-kumari" },
-      { kind: "linkedin", href: "https://linkedin.com/in/priya-kumari" },
-      { kind: "email", href: "priya@example.com" },
-    ],
-  },
-  {
-    slug: "kabir-anand",
-    name: "Kabir Anand",
-    photo: "/devs/kabir-anand.jpg",
-    contribution: ["DevOps", "Backend"],
-    branch: "CSE (AI/ML)",
-    year: "4th Year",
-    socials: [
-      { kind: "github", href: "https://github.com/kabir-anand" },
-      { kind: "linkedin", href: "https://linkedin.com/in/kabir-anand" },
-    ],
-  },
-  {
-    slug: "ishita-raj",
-    name: "Ishita Raj",
-    photo: "/devs/ishita-raj.jpg",
-    contribution: ["Content", "QA"],
-    branch: "ME",
-    year: "2nd Year",
-    house: "ravenclaw",
-    bio: "Reads every page twice, breaks it once, and files the bug with screenshots.",
-    socials: [
-      { kind: "instagram", href: "https://instagram.com/ishita.raj" },
-      { kind: "linkedin", href: "https://linkedin.com/in/ishita-raj" },
-      { kind: "portfolio", href: "https://ishita.page" },
+      {
+        kind: "instagram",
+        href: "https://www.instagram.com/aditya_shrivastava_21_/",
+      },
     ],
   },
 ];

@@ -59,7 +59,7 @@ export function CoreShowcase() {
               initial={{ opacity: 0, y: -10, filter: "blur(4px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
               transition={{ duration: 0.7, ease: HERO_EASE, delay: T.badge }}
-              className="font-orbiter inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-soft/60 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-brand"
+              className="font-legendary inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-soft/60 px-4 py-1 text-[11px] font-normal uppercase tracking-[0.22em] text-fg-brand"
             >
               <Sparkles size={13} />
               BIT Patna · Organising Council
@@ -77,7 +77,7 @@ export function CoreShowcase() {
                   { text: "The Core " },
                   {
                     text: "Committee",
-                    className: "font-serif italic text-fg-brand",
+                    className: "font-legendary not-italic tracking-[0.03em] text-fg-brand",
                   },
                 ]}
               />
@@ -194,7 +194,7 @@ export function CoreShowcase() {
                 >
                   {/* Centered Editorial Section Heading */}
                   <div className="mb-8 flex flex-col items-center text-center sm:mb-10">
-                    <span className="font-orbiter text-[11px] font-semibold uppercase tracking-[0.24em] text-fg-brand sm:text-xs">
+                    <span className="font-legendary text-[11px] font-normal uppercase tracking-[0.22em] text-fg-brand sm:text-xs">
                       Wing {sectionNumber} · {section.members.length}{" "}
                       {section.members.length === 1 ? "Member" : "Members"}
                     </span>
@@ -231,10 +231,10 @@ export function CoreShowcase() {
             className="mt-20 flex flex-col items-center justify-between gap-5 rounded-3xl border border-brand-border bg-gradient-to-r from-white/[0.02] via-brand-soft/45 to-white/[0.02] p-6 text-center sm:flex-row sm:p-8 sm:text-left"
           >
             <div>
-              <span className="font-orbiter block text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
+              <span className="font-legendary block text-[11px] font-normal uppercase tracking-[0.22em] text-fg-brand">
                 BEHIND EVERY SPELL
               </span>
-              <h2 className="mt-1 font-serif text-[1.6rem] text-zinc-100 sm:text-[2rem]">
+              <h2 className="font-legendary mt-1 text-[1.6rem] font-normal text-zinc-100 sm:text-[2rem]">
                 Explore the Developers &amp; Alumni Network
               </h2>
             </div>

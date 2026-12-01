@@ -20,32 +20,6 @@ export function ImmersiveEffects() {
     const style = document.createElement('style');
     style.id = 'immersive-fx';
     style.textContent = `
-      /* ===== CURSOR GLOW ===== */
-      #cursor-glow {
-        position: fixed;
-        width: 400px;
-        height: 400px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(255,215,0,0.06) 0%, transparent 70%);
-        pointer-events: none;
-        z-index: 9999;
-        transform: translate(-50%, -50%);
-        transition: opacity 0.3s ease;
-        mix-blend-mode: screen;
-      }
-
-      /* ===== SCROLL PROGRESS ===== */
-      #scroll-progress {
-        position: fixed;
-        top: 0;
-        left: 0;
-        height: 3px;
-        background: linear-gradient(90deg, #ffd700, #ff8c00);
-        z-index: 99999;
-        transform-origin: left;
-        box-shadow: 0 0 10px rgba(255,215,0,0.5), 0 0 20px rgba(255,215,0,0.3);
-      }
-
       /* ===== FLOATING PARTICLES ===== */
       .scroll-particle {
         position: fixed;
@@ -142,21 +116,11 @@ export function ImmersiveEffects() {
 
       /* ===== REDUCED MOTION ===== */
       @media (prefers-reduced-motion: reduce) {
-        #cursor-glow, .scroll-particle { display: none !important; }
+        .scroll-particle { display: none !important; }
         * { transition-duration: 0.01ms !important; }
       }
     `;
     document.head.appendChild(style);
-
-    // Create cursor glow
-    const cursorGlow = document.createElement('div');
-    cursorGlow.id = 'cursor-glow';
-    document.body.appendChild(cursorGlow);
-
-    // Create scroll progress bar
-    const scrollProgress = document.createElement('div');
-    scrollProgress.id = 'scroll-progress';
-    document.body.appendChild(scrollProgress);
 
     // Create floating particles
     const particles: HTMLDivElement[] = [];
@@ -169,32 +133,16 @@ export function ImmersiveEffects() {
       particles.push(p);
     }
 
-    // Mouse move handler
-    let mouseX = 0, mouseY = 0;
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      cursorGlow.style.left = `${mouseX}px`;
-      cursorGlow.style.top = `${mouseY}px`;
-    };
-
     // Scroll handler
     let ticking = false;
     const handleScroll = () => {
       if (!ticking) {
         requestAnimationFrame(() => {
           const scrollY = window.scrollY;
-          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-          const progress = docHeight > 0 ? scrollY / docHeight : 0;
-          
-          // Update progress bar
-          scrollProgress.style.transform = `scaleX(${progress})`;
-          scrollProgress.style.width = '100%';
 
           // Parallax particles
           particles.forEach((p, i) => {
             const speed = 0.1 + (i % 5) * 0.05;
-            const y = parseFloat(p.dataset.origY || p.style.top) || 0;
             p.style.transform = `translateY(${-scrollY * speed}px)`;
             if (!p.dataset.origY) p.dataset.origY = p.style.top;
           });
@@ -205,16 +153,12 @@ export function ImmersiveEffects() {
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll(); // Initial call
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('scroll', handleScroll);
       style.remove();
-      cursorGlow.remove();
-      scrollProgress.remove();
       particles.forEach(p => p.remove());
     };
   }, []);

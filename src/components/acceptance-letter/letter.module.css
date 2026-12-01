@@ -3,18 +3,24 @@
 .root {
   --ink: #23170c;
   --parchment:
-    radial-gradient(ellipse 60% 40% at 18% 12%, rgba(255, 247, 222, .55), transparent 70%),
-    radial-gradient(ellipse 50% 35% at 84% 80%, rgba(158, 116, 60, .2), transparent 70%),
-    radial-gradient(ellipse 28% 18% at 68% 30%, rgba(168, 128, 70, .1), transparent 70%),
-    repeating-linear-gradient(93deg, rgba(110, 80, 40, .035) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(2deg, rgba(110, 80, 40, .03) 0 1px, transparent 1px 7px),
-    linear-gradient(90deg, rgba(120, 84, 40, .24), transparent 6%, transparent 94%, rgba(120, 84, 40, .24)),
-    linear-gradient(180deg, rgba(120, 84, 40, .2), transparent 4%, transparent 96%, rgba(120, 84, 40, .26)),
-    linear-gradient(160deg, #efe1bd, #e4cfa0 55%, #d8bf8a);
+    radial-gradient(ellipse 34% 26% at 12% 14%, rgba(122, 74, 24, .24), transparent 70%),
+    radial-gradient(ellipse 30% 22% at 88% 82%, rgba(108, 62, 20, .28), transparent 70%),
+    radial-gradient(circle 46px at 80% 18%, rgba(115, 70, 24, .16) 0%, rgba(115, 70, 24, .08) 60%, transparent 74%),
+    radial-gradient(circle 34px at 18% 74%, rgba(102, 58, 16, .18) 0%, rgba(102, 58, 16, .06) 64%, transparent 78%),
+    radial-gradient(circle 6px at 31% 42%, rgba(88, 48, 14, .22), transparent 80%),
+    radial-gradient(circle 4px at 64% 66%, rgba(88, 48, 14, .18), transparent 80%),
+    radial-gradient(ellipse 58% 40% at 48% 46%, rgba(255, 244, 212, .45), transparent 72%),
+    repeating-linear-gradient(93deg, rgba(100, 68, 28, .045) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(2deg, rgba(100, 68, 28, .038) 0 1px, transparent 1px 6px),
+    linear-gradient(90deg, rgba(84, 48, 16, .34), transparent 8%, transparent 92%, rgba(84, 48, 16, .34)),
+    linear-gradient(180deg, rgba(84, 48, 16, .3), transparent 6%, transparent 94%, rgba(84, 48, 16, .36)),
+    linear-gradient(162deg, #e7d4a6, #d9bc82 52%, #c9a769);
   --envelope-paper:
-    repeating-linear-gradient(88deg, rgba(90, 60, 25, .04) 0 1px, transparent 1px 6px),
-    radial-gradient(ellipse 70% 50% at 30% 30%, rgba(255, 240, 205, .35), transparent 70%),
-    linear-gradient(170deg, #e3cd9d, #cfb27c 70%, #c2a26b);
+    radial-gradient(circle 38px at 18% 22%, rgba(100, 58, 18, .22), transparent 75%),
+    radial-gradient(ellipse 40% 30% at 84% 78%, rgba(88, 48, 14, .24), transparent 72%),
+    repeating-linear-gradient(88deg, rgba(90, 60, 25, .05) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse 70% 50% at 30% 30%, rgba(255, 240, 205, .32), transparent 70%),
+    linear-gradient(170deg, #ddc38e, #c5a469 70%, #b59257);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -147,9 +153,16 @@
 .sheet {
   --warm: 0;
   position: absolute; left: 0; top: calc(var(--P) * -1); width: var(--W); height: calc(var(--P) * 3); visibility: hidden;
+  transform: translateZ(2px);
   background: var(--parchment); background-size: var(--W) calc(var(--P) * 3);
   box-shadow: 0 calc(var(--W) * .03) calc(var(--W) * .08) rgba(0, 0, 0, .45), 0 0 calc(var(--warm) * var(--W) * .12) rgba(255, 190, 95, calc(var(--warm) * .32));
   color: var(--ink); font-family: var(--font-garamond), serif;
+  clip-path: polygon(
+    0.8% 0.4%, 14% 0%, 16% 1.1%, 17.5% 0.1%, 38% 0.3%, 64% 0%, 66% 0.9%, 68% 0.1%, 88% 0.4%, 99.4% 0.6%,
+    100% 18%, 98.7% 20%, 99.8% 21.5%, 99.4% 48%, 98.5% 49.5%, 99.9% 51%, 99.5% 81%, 100% 99.2%,
+    84% 99.8%, 82.5% 98.7%, 81% 99.9%, 52% 99.5%, 27% 100%, 25% 98.8%, 23% 99.8%, 1% 99.4%,
+    0.1% 79%, 1.3% 77%, 0% 75.5%, 0.4% 44%, 1.4% 42%, 0.2% 40.5%, 0.3% 15%
+  );
 }
 .sheet::before, .sheet::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, rgba(110, 80, 40, .1), rgba(110, 80, 40, .22), rgba(110, 80, 40, .1)); box-shadow: 0 1px 0 rgba(255, 245, 220, .35); }
 .sheet::before { top: 33.333%; }
@@ -239,8 +252,10 @@
 /* ---- Item 11: fire-kissed edges on every face of the letter ---- */
 .face::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  box-shadow: inset 0 0 calc(var(--W) * .05) calc(var(--W) * .016) rgba(42, 14, 2, .5), inset 0 0 calc(var(--W) * .01) calc(var(--W) * .004) rgba(24, 6, 0, .6);
+  box-shadow: inset 0 0 calc(var(--W) * .06) calc(var(--W) * .02) rgba(40, 14, 2, .56), inset 0 0 calc(var(--W) * .014) calc(var(--W) * .005) rgba(22, 6, 0, .68);
 }
 .sheet {
-  box-shadow: 0 calc(var(--W) * .03) calc(var(--W) * .08) rgba(0, 0, 0, .45), 0 0 calc(var(--warm) * var(--W) * .12) rgba(255, 190, 95, calc(var(--warm) * .32)), inset 0 0 calc(var(--W) * .05) calc(var(--W) * .016) rgba(46, 16, 2, .45);
+  box-shadow:
+    inset 0 0 calc(var(--W) * .06) calc(var(--W) * .022) rgba(46, 16, 2, .56),
+    inset 0 0 calc(var(--W) * .014) calc(var(--W) * .004) rgba(22, 6, 0, .68);
 }

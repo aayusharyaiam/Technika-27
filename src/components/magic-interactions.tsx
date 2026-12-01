@@ -13,15 +13,6 @@ export function MagicInteractions() {
     if (!enabled || !ready) return;
     const cleanup: (() => void)[] = [];
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".scroll-progress",
-        { scaleX: 0 },
-        {
-          scaleX: 1,
-          ease: "none",
-          scrollTrigger: { start: 0, end: "max", scrub: 0.3 },
-        },
-      );
       // Distinct scroll speeds give the story section and Great Hall their own depth.
       gsap.utils
         .toArray<HTMLElement>(
