@@ -48,10 +48,16 @@ export const pageSeo = {
     label: "Marauder's Map",
   },
   "/events": {
-    title: "Event Registry — Technika '27",
+    title: "Triwizard Event Registry — Technika '27",
     description:
-      "Explore the future event chambers of Technika '27. Official event information will be published here when confirmed.",
+      "Explore 38 official Technika '27 competitions across Technical, Cultural, and Fun & Esports arenas at BIT Patna.",
     label: "Events",
+  },
+  "/events/register": {
+    title: "Cast Your Name — Triwizard Trial Registration | Technika '27",
+    description:
+      "Register for Technical, Cultural, and Fun & Esports competitions at Technika '27, BIT Patna.",
+    label: "Register Trial",
   },
   "/technical": {
     title: "Technical Chamber — Technika '27",
