@@ -21,7 +21,7 @@ import type { DelegateDetails } from "@/lib/delegate/status";
 import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
 import { FeeLedger } from "./fee-ledger";
 import { useSoloDelegate } from "./use-solo-delegate";
-import { sanitizePhoneInput } from "./validation";
+import { sanitizePhoneInput, sanitizeTextInput } from "./validation";
 import ds from "./delegate.module.css";
 
 const FIELDS: Array<{
@@ -140,12 +140,14 @@ function SoloParchment() {
                       inputMode={field.inputMode}
                       autoComplete={field.autoComplete}
                       placeholder={field.placeholder}
-                      maxLength={field.name === "phone" ? 16 : 120}
+                      maxLength={field.name === "phone" ? 25 : field.name === "name" ? 80 : 160}
                       value={details[field.name]}
                       onChange={(e) =>
                         solo.updateField(
                           field.name,
-                          field.name === "phone" ? sanitizePhoneInput(e.target.value) : e.target.value,
+                          field.name === "phone"
+                            ? sanitizePhoneInput(e.target.value)
+                            : sanitizeTextInput(e.target.value, field.name),
                         )
                       }
                       aria-invalid={Boolean(fieldErrors[field.name])}

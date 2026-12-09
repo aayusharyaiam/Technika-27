@@ -26,7 +26,7 @@ import { delegateConfig } from "@/lib/delegate/config";
 import type { DelegateMember } from "@/lib/delegate/status";
 import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
 import { useDelegateGroup, type GroupMode } from "./use-delegate-group";
-import { sanitizePhoneInput } from "./validation";
+import { sanitizePhoneInput, sanitizeTextInput } from "./validation";
 import ds from "./delegate.module.css";
 
 type Group = ReturnType<typeof useDelegateGroup>;
@@ -132,7 +132,12 @@ function GroupForm({ group }: { group: Group }) {
         id={`group-${name}`}
         name={name}
         value={form[name]}
-        onChange={(e) => group.updateField(name, name === "phone" ? sanitizePhoneInput(e.target.value) : e.target.value)}
+        onChange={(e) =>
+          group.updateField(
+            name,
+            name === "phone" ? sanitizePhoneInput(e.target.value) : sanitizeTextInput(e.target.value, name),
+          )
+        }
         aria-invalid={Boolean(fieldErrors[name])}
         aria-describedby={fieldErrors[name] ? `group-${name}-error` : undefined}
         disabled={busy || blocked}
@@ -182,9 +187,9 @@ function GroupForm({ group }: { group: Group }) {
         }}
       >
         <div className={styles.fields}>
-          {field("name", "Full Name", { autoComplete: "name", placeholder: "As written on your college ID", maxLength: 120 })}
-          {field("phone", "Contact Number", { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: "e.g. +91 98765 43210", maxLength: 16 })}
-          {field("college", "College / Institute", { autoComplete: "organization", placeholder: "Your academy of study", maxLength: 120 })}
+          {field("name", "Full Name", { autoComplete: "name", placeholder: "As written on your college ID", maxLength: 80 })}
+          {field("phone", "Contact Number", { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: "e.g. +91 98765 43210", maxLength: 25 })}
+          {field("college", "College / Institute", { autoComplete: "organization", placeholder: "Your academy of study", maxLength: 160 })}
           {mode === "join" && (
             <div className={`${styles.field} ${styles.fullField}`}>
               <div className={styles.fieldLabel}>

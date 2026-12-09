@@ -159,7 +159,7 @@ The original references are preserved in `image refs/`. Optimised versions of th
 | `NEXT_PUBLIC_DELEGATE_API_URL` | Delegate backend base URL. Requests carry the user's Supabase access token as `Authorization: Bearer …`. |
 | `NEXT_PUBLIC_DELEGATE_API=mock` | Local testing only: an in-browser mock backend answers every request (ignored in production builds). |
 
-To try it locally, add `NEXT_PUBLIC_DELEGATE_PORTAL=open` and `NEXT_PUBLIC_DELEGATE_API=mock` to `.env.local`, restart `npm run dev`, sign in and open `/delegate`. In mock mode, joining any unknown 15-character room code creates a demo room, so one account can try every state. Reset the mock with `localStorage.removeItem("technika27_delegate_mock")`.
+On this branch the committed `.env.development` already sets `NEXT_PUBLIC_DELEGATE_PORTAL=open` and `NEXT_PUBLIC_DELEGATE_API=mock` for `npm run dev` only, so after switching branches just run `npm run dev`, sign in and open `/delegate`. Production builds are unaffected and keep showing "coming soon" until the variables are set in Vercel. In mock mode, joining any unknown 15-character room code creates a demo room, so one account can try every state. Reset the mock with `localStorage.removeItem("technika27_delegate_mock")`.
 
 **Backend contract** (same endpoints as Technika 2K25; see `src/lib/delegate/api.ts`):
 
