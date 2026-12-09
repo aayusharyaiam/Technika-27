@@ -19,6 +19,18 @@ import {
   Users,
 } from "lucide-react";
 import { useHouse } from "@/components/house-provider";
+import { useEntitlements } from "@/components/auth-provider";
+import {
+  INPUT_LIMITS,
+  cleanEmail,
+  cleanText,
+  cleanTyping,
+  isValidEmail,
+  isValidName,
+  isValidPhone,
+  normalizePhone,
+  sanitizePhoneTyping,
+} from "@/lib/input-safety";
 import {
   houseFromValue,
   houseThemes,
@@ -47,6 +59,8 @@ interface SubmittedSlip {
   participationMode: "Solo" | "Team";
   teamName?: string;
   teammates: string[];
+  /** BIT Patna students register free of charge (no payment step). */
+  feeWaived: boolean;
 }
 
 export function EventRegisterClient({
@@ -55,6 +69,7 @@ export function EventRegisterClient({
   initialEventSlug?: string;
 }) {
   const { house: contextHouse } = useHouse();
+  const { isEventFreeEligible } = useEntitlements();
   const activeHouse: House = houseFromValue(contextHouse) || "default";
   const theme = houseThemes[activeHouse];
   const reduced = useReducedMotion() === true;
@@ -104,18 +119,52 @@ export function EventRegisterClient({
     e.preventDefault();
     setError("");
 
-    const trimmedName = fullName.trim();
-    const trimmedEmail = email.trim();
-    const trimmedPhone = phone.trim();
-    const trimmedCollege = college.trim();
+    // Events run on an external platform (e.g. the Hackathon on Unstop).
+    if (selectedEvent.externalRegistrationUrl) {
+      window.open(
+        selectedEvent.externalRegistrationUrl,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
+
+    const trimmedName = cleanText(fullName, { max: INPUT_LIMITS.name });
+    const trimmedEmail = cleanEmail(email);
+    const trimmedPhone = normalizePhone(phone);
+    const trimmedCollege = cleanText(college, { max: INPUT_LIMITS.college });
+    const trimmedTeam = cleanText(teamName, { max: 60 });
+    const cleanTeammates = teammates
+      .map((t) => cleanText(t, { max: INPUT_LIMITS.name }))
+      .filter(Boolean);
 
     if (!trimmedName || !trimmedEmail || !trimmedPhone || !trimmedCollege) {
       setError("Please fill in your name, email, phone, and college.");
       return;
     }
+    if (!isValidName(trimmedName)) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!isValidPhone(trimmedPhone)) {
+      setError("Please enter a valid 10–15 digit phone number.");
+      return;
+    }
+    if (trimmedCollege.length < 2) {
+      setError("Please enter your college or institution name.");
+      return;
+    }
 
-    if (showTeamSection && !teamName.trim()) {
+    if (showTeamSection && trimmedTeam.length < 2) {
       setError("Please enter a team or squad name for this trial.");
+      return;
+    }
+    if (showTeamSection && cleanTeammates.some((t) => !isValidName(t))) {
+      setError("Please enter each teammate's full name.");
       return;
     }
 
@@ -140,10 +189,9 @@ export function EventRegisterClient({
       phone: trimmedPhone,
       college: trimmedCollege,
       participationMode: showTeamSection ? "Team" : "Solo",
-      teamName: showTeamSection ? teamName.trim() : undefined,
-      teammates: showTeamSection
-        ? teammates.map((t) => t.trim()).filter(Boolean)
-        : [],
+      teamName: showTeamSection ? trimmedTeam : undefined,
+      teammates: showTeamSection ? cleanTeammates : [],
+      feeWaived: isEventFreeEligible,
     });
   };
 
@@ -330,6 +378,8 @@ export function EventRegisterClient({
                   id="trial-select"
                   value={selectedEvent.slug}
                   onChange={(e) => {
+                    // Only accept slugs that exist in the event registry.
+                    if (!getEventBySlug(e.target.value)) return;
                     setSelectedSlug(e.target.value);
                     setError("");
                   }}
@@ -409,7 +459,8 @@ export function EventRegisterClient({
                         type="text"
                         required
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) => setFullName(cleanTyping(e.target.value, INPUT_LIMITS.name))}
+                        maxLength={INPUT_LIMITS.name}
                         placeholder="Enter your full name"
                         className="w-full rounded-xl border border-white/12 bg-black/40 py-3 pl-10 pr-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                       />
@@ -433,7 +484,8 @@ export function EventRegisterClient({
                         type="email"
                         required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => setEmail(cleanTyping(e.target.value, INPUT_LIMITS.email))}
+                        maxLength={INPUT_LIMITS.email}
                         placeholder="you@bitmesra.ac.in"
                         className="w-full rounded-xl border border-white/12 bg-black/40 py-3 pl-10 pr-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                       />
@@ -457,7 +509,7 @@ export function EventRegisterClient({
                         type="tel"
                         required
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => setPhone(sanitizePhoneTyping(e.target.value))}
                         placeholder="+91 98XXXXXXXX"
                         className="w-full rounded-xl border border-white/12 bg-black/40 py-3 pl-10 pr-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                       />
@@ -481,7 +533,8 @@ export function EventRegisterClient({
                         type="text"
                         required
                         value={college}
-                        onChange={(e) => setCollege(e.target.value)}
+                        onChange={(e) => setCollege(cleanTyping(e.target.value, INPUT_LIMITS.college))}
+                        maxLength={INPUT_LIMITS.college}
                         placeholder="BIT Patna"
                         className="w-full rounded-xl border border-white/12 bg-black/40 py-3 pl-10 pr-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                       />
@@ -500,7 +553,10 @@ export function EventRegisterClient({
                     id="champion-id"
                     type="text"
                     value={delegateId}
-                    onChange={(e) => setDelegateId(e.target.value)}
+                    onChange={(e) =>
+                      setDelegateId(e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 32))
+                    }
+                    maxLength={32}
                     placeholder="e.g. BTECH/25XXX/23"
                     className="w-full rounded-xl border border-white/12 bg-black/40 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                   />
@@ -535,7 +591,8 @@ export function EventRegisterClient({
                         id="team-name"
                         type="text"
                         value={teamName}
-                        onChange={(e) => setTeamName(e.target.value)}
+                        onChange={(e) => setTeamName(cleanTyping(e.target.value, 60))}
+                        maxLength={60}
                         placeholder="e.g. Order of the Byte"
                         className="w-full rounded-xl border border-white/12 bg-black/40 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                       />
@@ -563,8 +620,9 @@ export function EventRegisterClient({
                             type="text"
                             value={member}
                             onChange={(e) =>
-                              updateTeammate(idx, e.target.value)
+                              updateTeammate(idx, cleanTyping(e.target.value, INPUT_LIMITS.name))
                             }
+                            maxLength={INPUT_LIMITS.name}
                             placeholder={`Teammate ${idx + 1} full name`}
                             className="w-full rounded-xl border border-white/12 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand focus:outline-none"
                           />

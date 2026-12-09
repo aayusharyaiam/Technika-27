@@ -3,35 +3,38 @@ import { BreadcrumbsSchema } from "@/components/structured-data";
 import { BackLink, SoonBadge } from "@/components/coming-soon";
 import { Eyebrow } from "@/components/ornaments";
 import { Reveal } from "@/components/reveal";
+import { BitPortalGuard } from "@/components/bit-portal-guard";
 import { Users } from "lucide-react";
 
 export const metadata = createPageMetadata("/delegate");
 
 export default function DelegatePage() {
   return (
-    <div className="inner-page">
-      <BreadcrumbsSchema path="/delegate" />
-      <div className="shell">
-        <Reveal className="inner-hero centered">
-          <Eyebrow>The Inter-Academy Alliance</Eyebrow>
-          <div className="coming-soon-icon">
-            <Users size={64} strokeWidth={1} />
-          </div>
-          <h1>
-            Delegate
-            <br />
-            <em>Conclave</em>
-          </h1>
-          <p>
-            College delegation passes, campus ambassador opportunities,
-            <br />
-            and contingent registration — all coming soon.
-          </p>
-          <SoonBadge>Delegate portal coming soon</SoonBadge>
-          <BackLink />
-        </Reveal>
+    <BitPortalGuard portal="delegate">
+      <div className="inner-page">
+        <BreadcrumbsSchema path="/delegate" />
+        <div className="shell">
+          <Reveal className="inner-hero centered">
+            <Eyebrow>The Inter-Academy Alliance</Eyebrow>
+            <div className="coming-soon-icon">
+              <Users size={64} strokeWidth={1} />
+            </div>
+            <h1>
+              Delegate
+              <br />
+              <em>Conclave</em>
+            </h1>
+            <p>
+              College delegation passes, campus ambassador opportunities,
+              <br />
+              and contingent registration — all coming soon.
+            </p>
+            <SoonBadge>Delegate portal coming soon</SoonBadge>
+            <BackLink />
+          </Reveal>
+        </div>
       </div>
-    </div>
+    </BitPortalGuard>
   );
 }
 

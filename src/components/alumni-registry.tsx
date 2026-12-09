@@ -10,6 +10,7 @@ import { gsap } from "@/lib/gsap";
 import { getSupabase } from "@/lib/supabase/client";
 import { alumniIntegrations, readAlumniProfile, type AlumniDraft, type AlumniProfileResult } from "@/lib/alumni-registry";
 import { useAuth } from "./auth-provider";
+import { INPUT_LIMITS, cleanTyping, sanitizePhoneTyping } from "@/lib/input-safety";
 import { useMagic } from "./experience";
 import { Countdown, SoonBadge } from "./coming-soon";
 import { AmbientParticles, Divider } from "./ornaments";
@@ -77,7 +78,13 @@ function RegistrationParchment({ user, authLoading }: { user: User | null; authL
   const loading = authLoading || profile.status === "loading";
   const update = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = event.currentTarget;
-    setDraft((current) => ({ ...current, [name]: value }));
+    const safe =
+      name === "yearOfPassing" ? value.replace(/\D/g, "").slice(0, 4)
+      : name === "phone" ? sanitizePhoneTyping(value)
+      : name === "size" ? (alumniIntegrations.merchandise.sizes as readonly string[]).includes(value) ? value : ""
+      : cleanTyping(value, name === "email" ? INPUT_LIMITS.email : INPUT_LIMITS.name);
+    if (!(name in draft)) return;
+    setDraft((current) => ({ ...current, [name]: safe }));
   };
   const retry = () => { setProfile({ status: "loading" }); setAttempt((current) => current + 1); };
 
@@ -96,7 +103,7 @@ function RegistrationParchment({ user, authLoading }: { user: User | null; authL
             <div className={styles.fields}>
               <div className={`${styles.field} ${styles.fullField}`}>
                 <div className={styles.fieldLabel}><label htmlFor="alumni-name">Full Name</label>{savedName && <small><LockKeyhole size={10} />Profile record</small>}</div>
-                <input id="alumni-name" name="name" autoComplete="name" placeholder="As you would sign a letter" value={savedName || draft.name} onChange={update} readOnly={Boolean(savedName)} disabled={loading} required />
+                <input id="alumni-name" name="name" autoComplete="name" placeholder="As you would sign a letter" maxLength={INPUT_LIMITS.name} value={savedName || draft.name} onChange={update} readOnly={Boolean(savedName)} disabled={loading} required />
               </div>
               <div className={styles.field}>
                 <div className={styles.fieldLabel}><label htmlFor="alumni-year">Year of Graduation</label></div>
@@ -104,11 +111,11 @@ function RegistrationParchment({ user, authLoading }: { user: User | null; authL
               </div>
               <div className={styles.field}>
                 <div className={styles.fieldLabel}><label htmlFor="alumni-phone">Contact Number</label>{savedPhone && <small><LockKeyhole size={10} />Profile</small>}</div>
-                <input id="alumni-phone" name="phone" type="tel" inputMode="numeric" autoComplete="tel" pattern="[0-9+\-\s]+" maxLength={15} placeholder="e.g. +91 98765 43210" title="Enter a valid phone number (digits only)" value={savedPhone || draft.phone} onChange={(e) => { const val = e.target.value.replace(/[^0-9+\-\s]/g, ''); e.target.value = val; update(e); }} readOnly={Boolean(savedPhone)} disabled={loading} required />
+                <input id="alumni-phone" name="phone" type="tel" inputMode="numeric" autoComplete="tel" pattern="[0-9+\-\s]+" maxLength={15} placeholder="e.g. +91 98765 43210" title="Enter a valid phone number (digits only)" value={savedPhone || draft.phone} onChange={update} readOnly={Boolean(savedPhone)} disabled={loading} required />
               </div>
               <div className={`${styles.field} ${styles.fullField}`}>
                 <div className={styles.fieldLabel}><label htmlFor="alumni-email">Email Address</label>{savedEmail && <small><LockKeyhole size={10} />Account record</small>}</div>
-                <input id="alumni-email" name="email" type="email" autoComplete="email" placeholder="For future owl post" value={savedEmail || draft.email} onChange={update} readOnly={Boolean(savedEmail)} disabled={loading} required />
+                <input id="alumni-email" name="email" type="email" autoComplete="email" placeholder="For future owl post" maxLength={INPUT_LIMITS.email} value={savedEmail || draft.email} onChange={update} readOnly={Boolean(savedEmail)} disabled={loading} required />
               </div>
               <div className={`${styles.field} ${styles.fullField}`}>
                 <div className={styles.fieldLabel}><label htmlFor="alumni-size">Merchandise Size</label></div>
