@@ -149,6 +149,33 @@ The original references are preserved in `image refs/`. Optimised versions of th
 - Alternatively set `CONTACT_FORM_WEBHOOK_URL` to deliver the validated payload to an approved email/automation provider without storing it in Supabase.
 - Set `NEXT_PUBLIC_CONTACT_EMAIL` only when you want the organisation schema to publish a contact email address.
 
+## Delegate portal
+
+`/delegate`, `/delegate-registration` and `/delegate-group-registration` are fully built (individual pass, group rooms, payments) but show **coming soon** until the backend is ready. BIT Patna students always see an offline-pass notice instead (`src/lib/entitlements.ts`).
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_DELEGATE_PORTAL=open` | Replace the coming-soon pages with the live portal. |
+| `NEXT_PUBLIC_DELEGATE_API_URL` | Delegate backend base URL. Requests carry the user's Supabase access token as `Authorization: Bearer …`. |
+| `NEXT_PUBLIC_DELEGATE_API=mock` | Local testing only: an in-browser mock backend answers every request (ignored in production builds). |
+
+To try it locally, add `NEXT_PUBLIC_DELEGATE_PORTAL=open` and `NEXT_PUBLIC_DELEGATE_API=mock` to `.env.local`, restart `npm run dev`, sign in and open `/delegate`. In mock mode, joining any unknown 15-character room code creates a demo room, so one account can try every state. Reset the mock with `localStorage.removeItem("technika27_delegate_mock")`.
+
+**Backend contract** (same endpoints as Technika 2K25; see `src/lib/delegate/api.ts`):
+
+| Method & path | Body | Success response |
+| --- | --- | --- |
+| `GET /delegate/status/user` | — | `{ status, isOwner, isMember, roomId, name, email, phone, college }`; 404 = no record |
+| `GET /delegate/status/room/:roomId` | — | `{ roomId, owner, users[], status }`; 404 = deleted |
+| `GET /event/registered` | — | `{ events: { [id]: status } }` (enables the discounted fee) |
+| `POST /delegate/register/self` | `{ name, email, phone, college, callbackUrl }` | `{ paymentUrl }` or `{ status: "confirmed" }` |
+| `POST /delegate/create` | `{ name, phone, college }` | `{ roomId }` |
+| `POST /delegate/join` | `{ name, phone, college, roomId }` | `{ roomId }` |
+| `DELETE /delegate/leave` / `DELETE /delegate/delete` | `{ roomId }` | 2xx |
+| `POST /delegate/register/group` | `{ roomId, callbackUrl }` | `{ paymentUrl }` or `{ status: "confirmed" }` |
+
+Return 409 (or 400 with an "already …" message) when the user is already in a room or registered. The backend must verify the Supabase JWT, reject BIT Patna students, compute the fee server-side and only accept `https` payment URLs. Run `supabase/migrations/20261209000001_delegate_portal.sql` to create the `delegate_groups` and `delegate_registrations` tables (read-own RLS; writes only via the service role).
+
 ## Checks
 
 The offline smoke test is a single command and performs the lint plus production build. It works on Windows, macOS, and Linux:
