@@ -1,5 +1,6 @@
 "use client";
 
+import { INPUT_LIMITS, cleanTyping } from "@/lib/input-safety";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -193,7 +194,8 @@ function MapHeader({
             id="marauders-search"
             type="search"
             value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
+            onChange={(event) => onQueryChange(cleanTyping(event.target.value, INPUT_LIMITS.search))}
+            maxLength={INPUT_LIMITS.search}
             placeholder="Search events, ideas, or regions"
           />
           {query && <button type="button" aria-label="Clear event search" onClick={() => onQueryChange("")}><X size={14} /></button>}

@@ -6,6 +6,7 @@ import {
 } from "@/components/signup-experience";
 import { isEmailConfirmed, sanitizeNextPath } from "@/lib/auth/session-state";
 import { createPrivateMetadata } from "@/lib/seo";
+import { safeUrlMessage } from "@/lib/input-safety";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export const metadata = createPrivateMetadata(
@@ -39,9 +40,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   const error = Array.isArray(params.error) ? params.error[0] : params.error;
-  const message = Array.isArray(params.message)
-    ? params.message[0]
-    : params.message;
+  const message = safeUrlMessage(
+    Array.isArray(params.message) ? params.message[0] : params.message,
+  );
   const callbackError =
     error === "reset" || error === "confirmation" || error === "unconfirmed"
       ? error

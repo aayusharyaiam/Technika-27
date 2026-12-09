@@ -44,6 +44,7 @@ import {
   type FlameMood,
 } from "./goblet-backdrop";
 import styles from "./events-experience.module.css";
+import { INPUT_LIMITS, cleanTyping } from "@/lib/input-safety";
 
 
 /**
@@ -587,7 +588,8 @@ export function EventsExperience() {
                 <input
                   type="search"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => setQuery(cleanTyping(e.target.value, INPUT_LIMITS.search))}
+                  maxLength={INPUT_LIMITS.search}
                   placeholder="Search by name, venue or discipline"
                   aria-label="Search trials"
                   className={styles.searchInput}
