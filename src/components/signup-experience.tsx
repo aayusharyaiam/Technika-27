@@ -1202,6 +1202,30 @@ export function SignupExperience({
               </p>
             </motion.div>
 
+            {(mode === "login" || isSignup) && (
+              <p
+                role="note"
+                className="flex items-start gap-2 rounded-xl border border-brand-border bg-brand-soft/60 p-3 text-xs leading-relaxed text-zinc-200"
+              >
+                <GraduationCap
+                  size={15}
+                  className="mt-0.5 shrink-0 text-fg-brand"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="font-semibold text-fg-brand">
+                    BIT Patna students:
+                  </strong>{" "}
+                  {isSignup ? "sign up" : "sign in"} with your college-provided
+                  student email (
+                  <span className="whitespace-nowrap">…@bitmesra.ac.in</span>).
+                  Event registration is free
+                  for you, and no delegate pass is needed — your festival pass
+                  is issued offline by the college.
+                </span>
+              </p>
+            )}
+
             {user && isEmailConfirmed(user) && !isReset && !leaving && !busy && (
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-brand-border bg-brand-soft/60 p-3 text-xs text-zinc-200">
                 <span className="min-w-0 break-all">

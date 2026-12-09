@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { useHouse } from "@/components/house-provider";
+import { useEntitlements } from "@/components/auth-provider";
 import {
   houseFromValue,
   houseThemes,
@@ -47,6 +48,8 @@ interface SubmittedSlip {
   participationMode: "Solo" | "Team";
   teamName?: string;
   teammates: string[];
+  /** BIT Patna students register free of charge (no payment step). */
+  feeWaived: boolean;
 }
 
 export function EventRegisterClient({
@@ -55,6 +58,7 @@ export function EventRegisterClient({
   initialEventSlug?: string;
 }) {
   const { house: contextHouse } = useHouse();
+  const { isEventFreeEligible } = useEntitlements();
   const activeHouse: House = houseFromValue(contextHouse) || "default";
   const theme = houseThemes[activeHouse];
   const reduced = useReducedMotion() === true;
@@ -104,6 +108,16 @@ export function EventRegisterClient({
     e.preventDefault();
     setError("");
 
+    // Events run on an external platform (e.g. the Hackathon on Unstop).
+    if (selectedEvent.externalRegistrationUrl) {
+      window.open(
+        selectedEvent.externalRegistrationUrl,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
+
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
     const trimmedPhone = phone.trim();
@@ -144,6 +158,7 @@ export function EventRegisterClient({
       teammates: showTeamSection
         ? teammates.map((t) => t.trim()).filter(Boolean)
         : [],
+      feeWaived: isEventFreeEligible,
     });
   };
 

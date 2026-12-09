@@ -45,6 +45,38 @@ import {
 } from "./goblet-backdrop";
 import styles from "./events-experience.module.css";
 
+
+/**
+ * "Register" link for an event: events with an external registration
+ * platform (e.g. the Hackathon on Unstop) open it in a new tab; every other
+ * event goes to the in-site Goblet registration chamber.
+ */
+function RegisterLink({
+  event,
+  children,
+  ...rest
+}: Omit<React.ComponentPropsWithoutRef<"a">, "href" | "target" | "rel"> & {
+  event: EventData;
+}) {
+  if (event.externalRegistrationUrl) {
+    return (
+      <a
+        {...rest}
+        href={event.externalRegistrationUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link {...rest} href={`/events/register?event=${event.slug}`}>
+      {children}
+    </Link>
+  );
+}
+
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** While a Cast / Register control is hovered the flame leaves its cycle and surges pink. */
@@ -237,8 +269,8 @@ const EventScroll = memo(function EventScroll({
             Read brief
           </button>
 
-          <Link
-            href={`/events/register?event=${ev.slug}`}
+          <RegisterLink
+            event={ev}
             className={styles.registerLink}
             aria-label={`Register for ${ev.name}`}
             onMouseEnter={() => onFlare(true)}
@@ -253,7 +285,7 @@ const EventScroll = memo(function EventScroll({
             <span className={styles.seal} aria-hidden="true">
               <Flame size={19} />
             </span>
-          </Link>
+          </RegisterLink>
         </div>
       </div>
     </article>
@@ -395,8 +427,8 @@ function BriefScroll({
             </ul>
 
             <div className={styles.briefActions}>
-              <Link
-                href={`/events/register?event=${ev.slug}`}
+              <RegisterLink
+                event={ev}
                 className={styles.registerLink}
                 onMouseEnter={() => onFlare(true)}
                 onMouseLeave={() => onFlare(false)}
@@ -408,7 +440,7 @@ function BriefScroll({
                 <span className={styles.seal} aria-hidden="true">
                   <Flame size={19} />
                 </span>
-              </Link>
+              </RegisterLink>
             </div>
           </div>
         </div>
