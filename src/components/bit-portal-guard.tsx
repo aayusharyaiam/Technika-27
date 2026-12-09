@@ -45,7 +45,7 @@ export function BitPortalGuard({
             <em>{notice.emphasis}</em>
           </h1>
           <p>{notice.body}</p>
-          <Link className="button button-gold" href="/events">
+          <Link className="button button-gold" href="/events" style={{ marginTop: 25 }}>
             <Sparkles size={16} />
             Browse free events
           </Link>
