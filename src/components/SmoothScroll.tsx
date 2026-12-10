@@ -12,6 +12,12 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Keep touch mobile scrolling 100% native so phones never stutter under JS inertia loops.
+    const isCoarseMobile =
+      window.matchMedia("(pointer: coarse)").matches &&
+      window.innerWidth < 768;
+    if (isCoarseMobile) return;
+
     // 1. Initialize Lenis instance with smooth transition inertia delay to reduce jitter
     const lenis = new Lenis({
       lerp: 0.075, // Adds a smooth transition inertia delay (~400ms settling time) to absorb wheel notches and eliminate jitter

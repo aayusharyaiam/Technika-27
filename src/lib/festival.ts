@@ -1,7 +1,7 @@
 export const festival = {
-  name: "Technika 2K26",
-  dateLabel: "16 — 18 January 2026",
-  start: "2026-01-16T09:00:00+05:30",
+  name: "Technika '27",
+  dateLabel: "08 — 10 January 2027",
+  start: "2027-01-08T09:00:00+05:30",
   location: "BIT Patna, Bihar",
 };
 

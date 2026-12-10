@@ -649,6 +649,7 @@ function Avatar({ dev }: { dev: Developer }) {
       alt={`Portrait of ${dev.name}`}
       fill
       sizes="(min-width: 1280px) 380px, (min-width: 640px) 46vw, 92vw"
+      unoptimized={dev.photo.startsWith("http")}
       className="object-cover object-center"
       onError={() => setFailed(true)}
     />

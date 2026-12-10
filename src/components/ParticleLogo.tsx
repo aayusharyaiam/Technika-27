@@ -144,8 +144,13 @@ function extractPoints(
     cb: new Float32Array(count),
   };
 
+  const stride = solid.length / count;
   for (let i = 0; i < count; i++) {
-    const idx = solid[(Math.random() * solid.length) | 0];
+    const pick = Math.min(
+      solid.length - 1,
+      Math.floor((i + Math.random()) * stride),
+    );
+    const idx = solid[pick];
     const px = idx % width;
     const py = (idx / width) | 0;
     P.hx[i] = (px + Math.random() - cx) / bh; // logo height = 1 unit
@@ -153,10 +158,13 @@ function extractPoints(
     P.hz[i] = (Math.random() - 0.5) * THICKNESS;
     P.ks[i] = 0.018 + Math.random() * 0.028; // crisp, graceful gather in sync with hero reveal
     const o = idx * 4;
-    const jitter = 0.6 + Math.random() * 0.55; // grain
-    P.cr[i] = Math.min(255, data[o] * jitter);
-    P.cg[i] = Math.min(255, data[o + 1] * jitter);
-    P.cb[i] = Math.min(255, data[o + 2] * jitter);
+    const jitter = 0.68 + Math.random() * 0.5; // crisp visible grain
+    const r = Math.min(255, data[o] * jitter);
+    const g = Math.min(255, data[o + 1] * jitter);
+    const b = Math.min(255, data[o + 2] * jitter);
+    P.cr[i] = r + (255 - r) * 0.08;
+    P.cg[i] = g + (255 - g) * 0.08;
+    P.cb[i] = b + (255 - b) * 0.08;
   }
   return P;
 }
@@ -192,19 +200,6 @@ function scatter(
     P.vy[i] = (Math.random() - 0.5) * 0.003;
     P.vz[i] = (Math.random() - 0.5) * 0.003;
     P.delay[i] = Math.random() * 24; // ~0.4s stagger so particles gather immediately with hero text
-  }
-}
-
-// Blast the dots outward from where they are; the springs pull them back.
-function burst(P: ParticleSet): void {
-  for (let i = 0; i < P.n; i++) {
-    const a = Math.random() * TAU;
-    const b = Math.acos(2 * Math.random() - 1);
-    const s = 0.05 + Math.random() * 0.22;
-    P.vx[i] += Math.sin(b) * Math.cos(a) * s * 1.4;
-    P.vy[i] += Math.sin(b) * Math.sin(a) * s;
-    P.vz[i] += Math.cos(b) * s;
-    P.delay[i] = 0;
   }
 }
 
@@ -401,9 +396,11 @@ export default function ParticleLogo({
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    const isMobile = window.innerWidth < 768;
     const [bgR, bgG, bgB] = parseColor(background);
 
     let cancelled = false;
+    let inView = true;
     let raf = 0;
     let P: ParticleSet | null = null;
     let frame: Frame | null = null;
@@ -450,10 +447,10 @@ export default function ParticleLogo({
       ptr.radius = S * 0.16;
 
       if (P) {
-        // keep overall brightness steady whatever the dot count or screen size
+        // balanced brightness so individual particles stay crisp and distinct
         const logoPx = P.fillRatio * P.aspect * S * S;
         const coverage = (P.n * dot * dot) / Math.max(1, logoPx);
-        weight = Math.min(1, Math.max(0.12, 1.15 / coverage));
+        weight = Math.min(1, Math.max(0.19, 1.36 / coverage));
       }
     };
 
@@ -474,7 +471,10 @@ export default function ParticleLogo({
       octx.drawImage(img, 0, 0, off.width, off.height);
 
       const rect = canvas.getBoundingClientRect();
-      const count = particles || (rect.width < 640 ? 8000 : 14000);
+      const isLaptop = window.innerWidth >= 1024 && rect.width >= 360;
+      const count =
+        particles ||
+        (isMobile || rect.width < 640 ? 9000 : isLaptop ? 30000 : 19000);
       P = extractPoints(octx.getImageData(0, 0, off.width, off.height), count);
       if (!P) return;
       layout(); // works out the scale from the logo's shape
@@ -519,6 +519,7 @@ export default function ParticleLogo({
       if (!ptr.down) return;
       ptr.down = false;
       canvas.style.cursor = "grab";
+      canvas.dataset.cursor = "grab";
       rot.vy = clamp(rot.vy, 0.3); // cap the fling so it can't spin away
       rot.vx = clamp(rot.vx, 0.3);
     };
@@ -532,6 +533,7 @@ export default function ParticleLogo({
         /* ignore */
       }
       canvas.style.cursor = "grabbing";
+      canvas.dataset.cursor = "grabbing";
       [ptr.x, ptr.y] = toDevice(e);
       rot.vy = rot.vx = 0;
     };
@@ -584,10 +586,12 @@ export default function ParticleLogo({
     window.addEventListener("blur", endDrag);
     document.addEventListener("visibilitychange", endDrag);
 
-    // main loop
+    // main loop (automatically pauses when scrolled off-screen or hidden to save battery & FPS)
     let last = performance.now();
     let clock = 0;
     const tick = (now: number): void => {
+      raf = 0;
+      if (cancelled || !inView || document.hidden) return;
       raf = requestAnimationFrame(tick);
       if (resetDeltaRef.current) {
         resetDeltaRef.current = false;
@@ -620,11 +624,31 @@ export default function ParticleLogo({
       if (transparent) resolveAlpha(frame);
       ctx.putImageData(frame.imageData, 0, 0);
     };
-    raf = requestAnimationFrame(tick);
+    const syncRun = () => {
+      if (!cancelled && inView && !document.hidden && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      } else if ((!inView || document.hidden) && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry ? entry.isIntersecting : true;
+        syncRun();
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(canvas);
+    document.addEventListener("visibilitychange", syncRun);
+    syncRun();
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", syncRun);
       ro.disconnect();
       canvas.removeEventListener("pointerenter", onEnter);
       canvas.removeEventListener("pointerleave", onLeave);
@@ -646,6 +670,7 @@ export default function ParticleLogo({
       ref={canvasRef}
       role="img"
       aria-label={ariaLabel}
+      data-cursor="grab"
       className={className}
       style={{
         display: "block",

@@ -223,8 +223,8 @@ export function ScrollStage({
     damping: 30,
     mass: 0.4,
   });
-  const opacity = useTransform(p, [0, 0.12, 0.84, 1], [0, 1, 1, 0]);
-  const y = useTransform(p, [0, 0.16, 0.84, 1], [70 * k, 0, 0, -80 * k]);
+  const opacity = useTransform(p, [0, 0.04, 0.86, 1], [0, 1, 1, 0]);
+  const y = useTransform(p, [0, 0.08, 0.86, 1], [32 * k, 0, 0, -70 * k]);
   const scale = useTransform(
     p,
     [0, 0.16, 0.84, 1],
@@ -266,7 +266,7 @@ export function WordsReveal({
       variants={parent}
       initial="hidden"
       whileInView="show"
-      viewport={{ once: true, margin: "0px 0px -12% 0px" }}
+      viewport={{ once: true, margin: "0px 0px -2% 0px" }}
     >
       {words.map((w, i) => (
         <Fragment key={`${w}-${i}`}>
@@ -304,10 +304,10 @@ export function Rise({
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y, filter: "blur(8px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-      transition={{ duration: 1.2, delay, ease: EASE }}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -2% 0px" }}
+      transition={{ duration: 1.0, delay, ease: EASE }}
     >
       {children}
     </motion.div>

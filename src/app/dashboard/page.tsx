@@ -68,9 +68,12 @@ export default async function DashboardPage({
   };
 
   // Self-heal: ensure profiles row & accurate `is_bit` flag exist once verified
+  // without persisting `"default"` as an assigned house.
+  const canonicalHouse =
+    safeProfile.house !== "default" ? safeProfile.house : null;
   if (
     !profile ||
-    !profile.house ||
+    (!profile.house && canonicalHouse) ||
     typeof profile.is_bit !== "boolean" ||
     (computedIsBit && profile.is_bit !== true)
   ) {
@@ -81,7 +84,7 @@ export default async function DashboardPage({
           full_name: safeProfile.full_name,
           college: safeProfile.college,
           phone: safeProfile.phone,
-          house: safeProfile.house,
+          ...(canonicalHouse ? { house: canonicalHouse } : {}),
           is_bit: safeProfile.is_bit,
         },
         { onConflict: "id" },

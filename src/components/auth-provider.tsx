@@ -93,15 +93,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const profileHouse = houseFromValue(data?.house);
-        if (profileHouse) return { house: profileHouse, isBit };
+        if (profileHouse && profileHouse !== "default") return { house: profileHouse, isBit };
 
-        // If no house is assigned, assign one randomly on first login
-        if (data && !data.house) {
-          const { house: assignedHouse } = await assignHouseIfUnassigned(
-            value.id,
-          );
-          if (assignedHouse) return { house: assignedHouse, isBit };
-        }
+        // If no canonical house is assigned, assign one on first login
+        const { house: assignedHouse } = await assignHouseIfUnassigned(
+          value.id,
+        );
+        if (assignedHouse && assignedHouse !== "default") return { house: assignedHouse, isBit };
         return { house: metadataHouse(), isBit };
       }
 
