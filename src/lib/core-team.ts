@@ -319,15 +319,6 @@ export const venueManagementTeam: CoreMember[] = [
 // PUBLICITY TEAM
 export const publicityTeam: CoreMember[] = [
   {
-    image: "https://i.ibb.co/YTJj39Pm/Soumya-Sharma.jpg",
-    title: "Soumya Sharma",
-    subtitle: "HEAD",
-    handle: "@altron.24",
-    borderColor: "#795548",
-    gradient: "linear-gradient(145deg, #795548, #607D8B)",
-    url: "https://www.instagram.com/altron.24/",
-  },
-  {
     image: "https://i.ibb.co/v4GFy5RM/Ahsan-Ali.jpg",
     title: "Ahsan Ali",
     subtitle: "HEAD",
@@ -335,6 +326,15 @@ export const publicityTeam: CoreMember[] = [
     borderColor: "#3F51B5",
     gradient: "linear-gradient(145deg, #3F51B5, #00BCD4)",
     url: "https://www.instagram.com/_.ahsan29/",
+  },
+  {
+    image: "https://i.ibb.co/YTJj39Pm/Soumya-Sharma.jpg",
+    title: "Soumya Sharma",
+    subtitle: "HEAD",
+    handle: "@altron.24",
+    borderColor: "#795548",
+    gradient: "linear-gradient(145deg, #795548, #607D8B)",
+    url: "https://www.instagram.com/altron.24/",
   },
   {
     image: "https://i.ibb.co/Qv2LxgYP/Pratiksha-Singh.png",
@@ -519,15 +519,6 @@ export const culturalManagementTeam: CoreMember[] = [
 // SPONSORSHIP TEAM
 export const sponsorshipTeam: CoreMember[] = [
   {
-    image: "https://i.ibb.co/SX1xhHGp/Md-Asad-Khan.webp",
-    title: "Md Asad Khan",
-    subtitle: "HEAD",
-    handle: "@asaddkha.nn",
-    borderColor: "#96E6A1",
-    gradient: "linear-gradient(145deg, #96E6A1, #F39C12)",
-    url: "https://www.instagram.com/asaddkha.nn?bqrl=dnQwb3VvMWpsMzZ6",
-  },
-  {
     image: "https://i.ibb.co/0V8h2xJj/Abhishek-Singh-Rathore.webp",
     title: "Abhishek Singh Rathore",
     subtitle: "HEAD",
@@ -535,6 +526,15 @@ export const sponsorshipTeam: CoreMember[] = [
     borderColor: "#96E6A1",
     gradient: "linear-gradient(145deg, #96E6A1, #F39C12)",
     url: "https://www.instagram.com/abhishek.rxthore?knvt=MXZkemhzdHViMDVnYw%3D%3D&utm_source=qr",
+  },
+  {
+    image: "https://i.ibb.co/SX1xhHGp/Md-Asad-Khan.webp",
+    title: "Md Asad Khan",
+    subtitle: "HEAD",
+    handle: "@asaddkha.nn",
+    borderColor: "#96E6A1",
+    gradient: "linear-gradient(145deg, #96E6A1, #F39C12)",
+    url: "https://www.instagram.com/asaddkha.nn?bqrl=dnQwb3VvMWpsMzZ6",
   },
   {
     image: "https://i.ibb.co/fz6WjvT9/Anwesha-Ranjan.jpg",
