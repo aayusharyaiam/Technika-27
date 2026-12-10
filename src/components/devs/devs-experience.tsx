@@ -4,9 +4,10 @@ import type { CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useHouse } from "@/components/house-provider";
 import { getLogoPalette } from "@/components/dynamic-loading/house-palette";
-import { developers } from "@/lib/developers";
+import { developers, helpers } from "@/lib/developers";
 import { DevBackdrop } from "./dev-backdrop";
 import { DeveloperCard } from "./developer-card";
+import { HelperCard } from "./helper-card";
 import {
   BlinkCursor,
   gradientAt,
@@ -92,6 +93,45 @@ export function DevsExperience() {
               >
                 <DeveloperCard dev={dev} index={index} />
               </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Quiet compact cards for first-year contributors */}
+        <section
+          id="helpers"
+          aria-labelledby="helpers-heading"
+          className="mt-14 sm:mt-16"
+        >
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="mb-5 flex flex-col gap-1 border-t border-white/[0.07] pt-8 sm:flex-row sm:items-end sm:justify-between"
+          >
+            <div>
+              <p
+                className="font-mono text-[10.5px] tracking-[0.12em] uppercase opacity-80"
+                style={{ color: "var(--dev-top)" }}
+              >
+                {"// helpers · batch '26"}
+              </p>
+              <h2
+                id="helpers-heading"
+                className="font-legendary mt-1 text-xl font-normal tracking-[0.04em] text-slate-200 sm:text-2xl"
+              >
+                The Helpers
+              </h2>
+            </div>
+            <p className="font-mono text-[11px] text-slate-500">
+              First-year contributors who helped bring the site to life.
+            </p>
+          </motion.div>
+
+          <div className="grid max-w-3xl grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+            {helpers.map((helper, index) => (
+              <HelperCard key={helper.slug} helper={helper} index={index} />
             ))}
           </div>
         </section>

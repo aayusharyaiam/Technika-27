@@ -33,10 +33,80 @@ export type Developer = {
   socials: DeveloperSocial[];
 };
 
+export type HelperContributor = {
+  slug: string;
+  name: string;
+  branch: string;
+  year: string;
+  house?: HouseKey;
+  rollNo?: string;
+  email: string;
+  socials?: DeveloperSocial[];
+};
+
+export const helpers: HelperContributor[] = [
+  {
+    slug: "vipul-krishna-pandey",
+    name: "Vipul Krishna Pandey",
+    branch: "CSE",
+    year: "1st Year",
+    house: "gryffindor",
+    email: "btech15202.26@bitmesra.ac.in",
+  },
+  {
+    slug: "mohan-sharma",
+    name: "Mohan Sharma",
+    branch: "EEE",
+    year: "1st Year",
+    house: "ravenclaw",
+    rollNo: "BTECH/15200/26",
+    email: "mohanrajauria@gmail.com",
+    socials: [
+      { kind: "github", href: "https://github.com/algospider" },
+      { kind: "instagram", href: "https://www.instagram.com/mohan.hex" },
+    ],
+  },
+];
+
 /* ───────────────────────────────────────────────────────────────
  * PLACEHOLDER DATA. Replace with the real team.
  * ─────────────────────────────────────────────────────────────── */
 export const developers: Developer[] = [
+  {
+    slug: "aayush-arya",
+    name: "Aayush Arya",
+    photo: "https://i.ibb.co/xcQkK7J/Aayush-Arya.jpg",
+    contribution: ["Full Stack"],
+    branch: "ECE",
+    year: "3rd Year",
+    house: "gryffindor",
+    bio: "Curious builder who works across the stack, with interest in clean interfaces, smart app development, and creative automation.",
+    socials: [
+      { kind: "portfolio", href: "https://work.aayusharya.tech/" },
+      { kind: "github", href: "https://github.com/aayusharyaiam/" },
+      { kind: "linkedin", href: "https://www.linkedin.com/in/aayusharyaiam/" },
+      { kind: "instagram", href: "https://www.instagram.com/aayusharya_i_am/" },
+    ],
+  },
+  {
+    slug: "krish-agarwal",
+    name: "Krish Agarwal",
+    photo: "https://i.ibb.co/jk3jqXLs/Krish-Agarwal.jpg",
+    contribution: ["Backend Engineer"],
+    branch: "CSE",
+    year: "3rd Year",
+    house: "ravenclaw",
+    bio: "Expertise in working with scalable backend systems as well as full stack web apps and mobile apps.",
+    socials: [
+      { kind: "portfolio", href: "https://www.ikrish.dev/" },
+      { kind: "github", href: "https://github.com/ikrishagarwal/" },
+      { kind: "linkedin", href: "https://www.linkedin.com/in/ikrishagarwal/" },
+      {
+        kind: "instagram",
+        href: "https://www.instagram.com/coffee.to.code.machine/",
+      },
+    ],
+  },
   {
     slug: "virxt-19",
     name: "Virat",
@@ -84,7 +154,7 @@ export const developers: Developer[] = [
     contribution: ["QA", "Design System"],
     branch: "CSE",
     year: "2nd Year",
-    house: "ravenclaw",
+    house: "hufflepuff",
     bio: "Draws the castle before anyone writes a line of code, then argues about the spacing.",
     socials: [
       {

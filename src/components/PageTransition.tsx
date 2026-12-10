@@ -472,9 +472,10 @@ function createEngine(
     img.crossOrigin = "anonymous";
     img.onload = () => {
       if (destroyed || src !== wantedSrc) return; // a newer logo was requested meanwhile
+      const isMobile = window.innerWidth < 768;
       const scale = Math.min(
         1,
-        900 / Math.max(img.naturalWidth, img.naturalHeight),
+        (isMobile ? 480 : 900) / Math.max(img.naturalWidth, img.naturalHeight),
       );
       const off = document.createElement("canvas");
       off.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -484,7 +485,7 @@ function createEngine(
       octx.drawImage(img, 0, 0, off.width, off.height);
       const built = extractPoints(
         octx.getImageData(0, 0, off.width, off.height),
-        MAX_DOTS,
+        isMobile ? 2000 : MAX_DOTS,
       );
       if (!built) return;
       if (phase === "idle") P = built;
@@ -536,15 +537,21 @@ function createEngine(
       imageData,
     };
 
-    dot = Math.max(1, Math.round(cfg.current.dotSize * PIXEL_RATIO));
+    const isMobile = window.innerWidth < 768;
+    const dotCap = isMobile ? 2000 : MAX_DOTS;
+    const minDots = isMobile ? 1000 : 3500;
+    dot = Math.max(
+      isMobile ? 1.5 : 1,
+      Math.round(cfg.current.dotSize * PIXEL_RATIO),
+    );
     S = Math.min((W * 0.5) / P.aspect, H * 0.36); // logo is about 36% of the screen height
     const logoPx = P.fillRatio * P.aspect * S * S;
     P.n = Math.min(
       P.cap,
-      Math.round(clamp((0.22 * logoPx) / (dot * dot), 3500, MAX_DOTS)),
+      Math.round(clamp((0.22 * logoPx) / (dot * dot), minDots, dotCap)),
     );
     const coverage = (P.n * dot * dot) / Math.max(1, logoPx);
-    weight = Math.min(1, Math.max(0.12, 0.86 / coverage));
+    weight = Math.min(1, Math.max(0.14, (isMobile ? 1.08 : 0.86) / coverage));
 
     scatter(P, formed, W / (2 * S), H / (2 * S));
     rot.y = rot.x = 0;

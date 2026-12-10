@@ -1,4 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import {
+  Cinzel,
+  Cinzel_Decorative,
+  Grenze_Gotisch,
+  IM_Fell_English,
+  Plus_Jakarta_Sans,
+  Spectral,
+} from "next/font/google";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { Experience } from "@/components/experience";
@@ -64,6 +72,44 @@ const legendary = localFont({
   variable: "--font-legendary",
   display: "swap",
   weight: "400",
+});
+const cinzel = Cinzel({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-cinzel",
+  display: "swap",
+});
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+const cinzelDecorative = Cinzel_Decorative({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-cinzel-decorative",
+  display: "swap",
+});
+const imFellEnglish = IM_Fell_English({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-fell",
+  display: "swap",
+});
+const spectral = Spectral({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-spectral",
+  display: "swap",
+});
+const grenzeGotisch = Grenze_Gotisch({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-grenze",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -151,7 +197,7 @@ export default function RootLayout({
       lang="en"
       data-house={theme}
       data-theme={themeAttributeForHouse(theme)}
-      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable} ${legendary.variable}`}
+      className={`${garamond.variable} ${handwriting.variable} ${harryP.variable} ${tasaOrbiter.variable} ${legendary.variable} ${cinzel.variable} ${plusJakarta.variable} ${cinzelDecorative.variable} ${imFellEnglish.variable} ${spectral.variable} ${grenzeGotisch.variable}`}
       suppressHydrationWarning
     >
       <head>

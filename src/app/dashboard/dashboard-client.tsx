@@ -2,35 +2,44 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from "react";
 import {
   motion,
-  useMotionValue,
   useReducedMotion,
   useScroll,
-  useSpring,
   useTransform,
   type Variants,
 } from "motion/react";
 import {
-  ArrowLeft,
   ArrowUpRight,
   BadgeCheck,
   Bird,
   BookOpen,
   CalendarDays,
+  Check,
+  ChevronRight,
+  Clock,
   Code2,
   Compass,
+  Copy,
   Feather,
   Flame,
+  Gamepad2,
   GraduationCap,
   Leaf,
   Mail,
+  MapPin,
   Phone,
   ScrollText,
   ShieldCheck,
   Sparkles,
   Sun,
+  Trophy,
   User,
   WandSparkles,
 } from "lucide-react";
@@ -62,69 +71,26 @@ interface DashboardClientProps {
   createdAt?: string | null;
 }
 
-const DASH_EASE = [0.16, 1, 0.3, 1] as const;
+/* ───────────────────────── Motion presets ───────────────────────── */
 
-const heroTextGroup: Variants = {
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+};
+
+const stagger: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.24, delayChildren: 0.28 },
+    transition: { staggerChildren: 0.07, delayChildren: 0.04 },
   },
 };
 
-const slowRiseItem: Variants = {
-  hidden: { opacity: 0, y: 26 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 1.6, ease: DASH_EASE },
-  },
-};
+const VIEW = { once: true, amount: 0.12 } as const;
 
-const sectionReveal: Variants = {
-  hidden: { opacity: 0, y: 32, scale: 0.985 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 1.7, ease: DASH_EASE },
-  },
-};
-
-const cardStagger: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.22, delayChildren: 0.2 },
-  },
-};
-
-const cardReveal: Variants = {
-  hidden: { opacity: 0, y: 28, scale: 0.97 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 1.55, ease: DASH_EASE },
-  },
-};
-
-const ledgerStagger: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.18, delayChildren: 0.25 },
-  },
-};
-
-const ledgerCellReveal: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 1.4, ease: DASH_EASE },
-  },
-};
+/* ───────────────────────── Static data ───────────────────────── */
 
 const houseSymbols = {
   gryffindor: Flame,
@@ -165,56 +131,300 @@ const houseLoreMeta: Record<
 
 const chambers = [
   {
-    href: "/registrations",
+    href: "/events",
     label: "Festival Events",
-    detail: "Hackathons, robotics arenas, esports & cultural nights.",
-    tag: "Trial Grounds",
+    detail: "Hackathons, robotics, esports & cultural nights.",
     Icon: CalendarDays,
   },
   {
     href: "/marauders-map",
     label: "Marauder's Map",
-    detail: "Interactive campus pathways and chamber waypoints.",
-    tag: "Navigator",
+    detail: "Campus pathways and venue waypoints.",
     Icon: Compass,
   },
   {
     href: "/accommodation",
     label: "Guest Quarters",
-    detail: "Festival passes, residential stays & arrival info.",
-    tag: "Hogsmeade",
+    detail: "Stays, passes & arrival details.",
     Icon: ShieldCheck,
   },
   {
-    href: "/devs",
-    label: "Spellcrafters",
-    detail: "Meet the developers behind Technika '27.",
-    tag: "Guild",
+    href: "/core",
+    label: "Organising Council",
+    detail: "Coordinators, leads & help desks.",
     Icon: Code2,
+  },
+  {
+    href: "/contact",
+    label: "The Owlery",
+    detail: "Send enquiries to the Technika desk.",
+    Icon: Feather,
   },
 ] as const;
 
-const CANDLES = [
-  { left: "7%", top: "14%", delay: 0, dur: 5.8, scale: 1 },
-  { left: "21%", top: "9%", delay: 1.4, dur: 6.4, scale: 0.85 },
-  { left: "78%", top: "11%", delay: 0.7, dur: 6.1, scale: 0.9 },
-  { left: "91%", top: "18%", delay: 1.9, dur: 5.5, scale: 1 },
-  { left: "12%", top: "64%", delay: 1.1, dur: 6.8, scale: 0.8 },
-  { left: "87%", top: "68%", delay: 0.4, dur: 6.2, scale: 0.85 },
-];
+/* ── Registered events: UI-only. Replace with real data once backend is ready.
+      Set to [] to preview the empty state. ── */
+interface RegisteredEvent {
+  id: string;
+  title: string;
+  category: string;
+  when: string;
+  venue: string;
+  status: "confirmed" | "pending";
+  Icon: ComponentType<{ size?: number; className?: string }>;
+}
 
-const STARS = [
-  { x: "10%", y: "8%", s: 2, d: 0 },
-  { x: "26%", y: "16%", s: 1.5, d: 1.1 },
-  { x: "42%", y: "7%", s: 2.2, d: 0.4 },
-  { x: "56%", y: "15%", s: 1.5, d: 1.8 },
-  { x: "72%", y: "10%", s: 2.4, d: 0.6 },
-  { x: "88%", y: "14%", s: 1.8, d: 1.3 },
-  { x: "6%", y: "44%", s: 1.6, d: 0.9 },
-  { x: "93%", y: "46%", s: 2, d: 1.6 },
-  { x: "30%", y: "84%", s: 1.8, d: 0.7 },
-  { x: "68%", y: "86%", s: 2, d: 1.4 },
-];
+// TODO(backend): fetch from the user's registrations and pass via props.
+const registeredEvents: RegisteredEvent[] = [];
+
+/* ───────────────────────── Background ───────────────────────── */
+
+const BOOK_H = [38, 30, 44, 34, 40, 28, 46, 36, 32, 42, 30, 38];
+const BOOK_W = [10, 8, 12, 9, 11, 8, 12, 10, 9, 11, 8, 10];
+
+const SHELF_BOOKS = [0, 1, 2].flatMap((r) => {
+  let x = 2;
+  return BOOK_H.map((_, i) => {
+    const k = (i + r * 3) % 12;
+    const w = BOOK_W[k];
+    const h = BOOK_H[k] + (r % 2) * 4;
+    const book = {
+      x,
+      y: 100 + r * 105 - h,
+      w,
+      h,
+      themed: k % 4 === 0,
+      o: 0.55 + (k % 3) * 0.15,
+    };
+    x += w + 1;
+    return book;
+  });
+});
+
+const CANDLES = [
+  { l: "6%", t: "12%", d: "0s", s: 5.2, show: true },
+  { l: "27%", t: "7%", d: "-1.4s", s: 6.4, show: true },
+  { l: "52%", t: "15%", d: "-2.8s", s: 5.8, show: false },
+  { l: "74%", t: "9%", d: "-0.7s", s: 6.8, show: true },
+  { l: "92%", t: "20%", d: "-3.3s", s: 5.5, show: true },
+  { l: "15%", t: "46%", d: "-2.1s", s: 6.2, show: false },
+  { l: "84%", t: "52%", d: "-4s", s: 5.9, show: false },
+  { l: "40%", t: "74%", d: "-1s", s: 6.6, show: false },
+] as const;
+
+function Shelf({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 136 315"
+      preserveAspectRatio="xMinYMax meet"
+      className={`absolute bottom-0 h-[62vh] max-h-[560px] w-[92px] sm:w-[150px] ${
+        flip ? "right-0 -scale-x-100" : "left-0"
+      }`}
+      aria-hidden="true"
+    >
+      {SHELF_BOOKS.map((b, i) => (
+        <rect
+          key={i}
+          x={b.x}
+          y={b.y}
+          width={b.w}
+          height={b.h}
+          rx="1"
+          style={{
+            fill: b.themed ? "var(--brand)" : "#3a1f10",
+            fillOpacity: b.themed ? 0.4 : b.o,
+          }}
+        />
+      ))}
+      {[0, 1, 2].map((r) => (
+        <rect
+          key={r}
+          x="0"
+          y={100 + r * 105}
+          width="136"
+          height="5"
+          fill="#4a2a16"
+          fillOpacity="0.9"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function CozyBackground({ reduced }: { reduced: boolean }) {
+  const { scrollY } = useScroll();
+  const yFar = useTransform(scrollY, [0, 1500], [0, -50]);
+  const yMid = useTransform(scrollY, [0, 1500], [0, -130]);
+  const yNear = useTransform(scrollY, [0, 1500], [0, -280]);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 select-none overflow-hidden bg-[#0b0705]"
+      style={
+        {
+          "--warm": "color-mix(in srgb, var(--brand) 30%, #ff9a3c)",
+        } as CSSProperties
+      }
+    >
+      <style>{`
+        @keyframes dbFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-12px,0)}}
+        @keyframes dbFlicker{0%,100%{opacity:.95;transform:scale(1)}45%{opacity:.6;transform:scale(.86)}70%{opacity:.85;transform:scale(1.05)}}
+        @keyframes dbFire{0%,100%{opacity:.7}50%{opacity:1}}
+        .db-float{animation:dbFloat var(--s,6s) ease-in-out infinite}
+        .db-flicker{animation:dbFlicker 1.9s ease-in-out infinite}
+        .db-fire{animation:dbFire 4.5s ease-in-out infinite}
+        @media (prefers-reduced-motion:reduce){.db-float,.db-flicker,.db-fire{animation:none}}
+      `}</style>
+
+      {/* Warm wall tint reacting to house theme */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: [
+            "radial-gradient(70% 50% at 82% 8%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 70%)",
+            "radial-gradient(60% 45% at 10% 55%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 75%)",
+            "linear-gradient(180deg, #150c08 0%, #0d0806 55%, #080504 100%)",
+          ].join(","),
+        }}
+      />
+
+      {/* FAR — arched window, moonbeam, stars */}
+      <motion.div
+        className="absolute inset-x-0 top-0 -bottom-20 will-change-transform"
+        style={reduced ? undefined : { y: yFar }}
+      >
+        <div
+          className="absolute inset-0 opacity-60"
+          style={{
+            backgroundImage: [
+              "radial-gradient(1.5px 1.5px at 12% 18%, #fff7e0, transparent)",
+              "radial-gradient(1px 1px at 30% 8%, #fff7e0, transparent)",
+              "radial-gradient(1.5px 1.5px at 58% 24%, #fff7e0, transparent)",
+              "radial-gradient(1px 1px at 70% 6%, #fff7e0, transparent)",
+              "radial-gradient(1px 1px at 90% 30%, #fff7e0, transparent)",
+              "radial-gradient(1px 1px at 44% 38%, #fff7e0, transparent)",
+            ].join(","),
+          }}
+        />
+        <div
+          className="absolute right-[6%] top-[10vh] h-[78vh] w-[42vw] max-w-[520px] opacity-50"
+          style={{
+            background:
+              "linear-gradient(180deg, color-mix(in srgb, var(--brand) 26%, transparent), transparent 85%)",
+            clipPath: "polygon(36% 0, 64% 0, 100% 100%, 0 100%)",
+          }}
+        />
+        <svg
+          viewBox="0 0 120 200"
+          className="absolute right-[10%] top-[4vh] w-24 sm:w-36"
+        >
+          <defs>
+            <linearGradient id="dbMoon" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0"
+                style={{ stopColor: "var(--brand)", stopOpacity: 0.85 }}
+              />
+              <stop
+                offset="1"
+                style={{ stopColor: "var(--accent)", stopOpacity: 0.25 }}
+              />
+            </linearGradient>
+          </defs>
+          <path d="M10 200V70a50 50 0 0 1 100 0v130z" fill="url(#dbMoon)" />
+          <path
+            d="M10 200V70a50 50 0 0 1 100 0v130zM60 20v180M10 95h100M10 145h100"
+            fill="none"
+            stroke="#3a1f10"
+            strokeWidth="4"
+          />
+        </svg>
+      </motion.div>
+
+      {/* MID — bookshelves + house banners */}
+      <motion.div
+        className="absolute inset-x-0 top-0 -bottom-40 will-change-transform"
+        style={reduced ? undefined : { y: yMid }}
+      >
+        <Shelf />
+        <Shelf flip />
+        <div
+          className="absolute left-[18%] top-0 hidden h-40 w-12 opacity-70 md:block"
+          style={{
+            background:
+              "linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 45%, #000))",
+            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%)",
+          }}
+        />
+        <div
+          className="absolute right-[26%] top-0 hidden h-28 w-9 opacity-50 lg:block"
+          style={{
+            background:
+              "linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #000))",
+            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%)",
+          }}
+        />
+      </motion.div>
+
+      {/* NEAR — floating candles */}
+      <motion.div
+        className="absolute inset-x-0 top-0 -bottom-72 will-change-transform"
+        style={reduced ? undefined : { y: yNear }}
+      >
+        {CANDLES.map((c, i) => (
+          <div
+            key={i}
+            className={`db-float absolute ${c.show ? "" : "hidden sm:block"}`}
+            style={
+              {
+                left: c.l,
+                top: c.t,
+                animationDelay: c.d,
+                "--s": `${c.s}s`,
+              } as CSSProperties
+            }
+          >
+            <div
+              className="absolute -left-8 -top-9 h-[70px] w-[70px] rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle, color-mix(in srgb, var(--warm) 38%, transparent), transparent 68%)",
+              }}
+            />
+            <div
+              className="db-flicker relative mx-auto h-3 w-1.5 rounded-full bg-amber-200"
+              style={{ boxShadow: "0 0 8px 2px rgba(255,190,90,.85)" }}
+            />
+            <div className="mx-auto h-6 w-2 rounded-sm bg-gradient-to-b from-amber-50 to-amber-200/80 opacity-90" />
+          </div>
+        ))}
+      </motion.div>
+
+      {/* Fireplace glow */}
+      <div
+        className="db-fire absolute inset-x-0 bottom-0 h-[55vh]"
+        style={{
+          background:
+            "radial-gradient(60% 80% at 50% 108%, color-mix(in srgb, var(--warm) 42%, transparent), transparent 70%)",
+        }}
+      />
+
+      {/* Vignette keeps content readable */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 40%, transparent 35%, rgba(6,3,2,0.72) 100%)",
+        }}
+      />
+    </div>
+  );
+}
+
+/* ───────────────────────── Page ───────────────────────── */
+
+const card =
+  "relative overflow-hidden rounded-3xl border border-brand-border/70 bg-[#130c08]/88 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.9)]";
 
 export default function DashboardClient({
   userId,
@@ -225,14 +435,14 @@ export default function DashboardClient({
   const { house: contextHouse, setHouse } = useHouse();
   const { enterCommonRoom } = useRegistrationArrival();
   const prefersReduced = useReducedMotion() === true;
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  const pageRef = useRef<HTMLElement>(null);
-  const heroStageRef = useRef<HTMLElement>(null);
-  const dispatchRef = useRef<HTMLElement>(null);
-  const ledgerRef = useRef<HTMLElement>(null);
-
+  const dbHouse = houseFromValue(profile.house);
+  const ctxHouse = houseFromValue(contextHouse);
   const activeHouse: House =
-    houseFromValue(profile.house) || houseFromValue(contextHouse) || "default";
+    (dbHouse && dbHouse !== "default" ? dbHouse : null) ||
+    (ctxHouse && ctxHouse !== "default" ? ctxHouse : null) ||
+    "default";
   const theme = houseThemes[activeHouse];
   const assignedHouse: AssignedHouse | null =
     activeHouse !== "default" ? activeHouse : null;
@@ -242,71 +452,6 @@ export default function DashboardClient({
       setHouse(assignedHouse);
     }
   }, [assignedHouse, contextHouse, setHouse]);
-
-  // Global scroll + desktop cursor parallax for ambient layers
-  const { scrollY } = useScroll();
-  const smoothScroll = useSpring(scrollY, {
-    stiffness: 65,
-    damping: 26,
-    mass: 0.6,
-  });
-
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroStageRef,
-    offset: ["start start", "end start"],
-  });
-  const { scrollYProgress: dispatchScroll } = useScroll({
-    target: dispatchRef,
-    offset: ["start end", "end start"],
-  });
-  const { scrollYProgress: ledgerScroll } = useScroll({
-    target: ledgerRef,
-    offset: ["start end", "end start"],
-  });
-
-  const px = useMotionValue(0);
-  const py = useMotionValue(0);
-  const smoothPx = useSpring(px, { stiffness: 60, damping: 24, mass: 0.75 });
-  const smoothPy = useSpring(py, { stiffness: 60, damping: 24, mass: 0.75 });
-
-  useEffect(() => {
-    if (prefersReduced) return;
-    const fine = window.matchMedia("(pointer: fine)");
-    if (!fine.matches) return;
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      px.set((e.clientX / window.innerWidth - 0.5) * 2);
-      py.set((e.clientY / window.innerHeight - 0.5) * 2);
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
-  }, [prefersReduced, px, py]);
-
-  const farX = useTransform(smoothPx, [-1, 1], [-12, 12]);
-  const farY = useTransform(
-    [smoothPy, smoothScroll],
-    ([cy, sy]: number[]) => cy * 10 - Math.min(sy * 0.08, 80),
-  );
-
-  const midX = useTransform(smoothPx, [-1, 1], [-24, 24]);
-  const midY = useTransform(
-    [smoothPy, smoothScroll],
-    ([cy, sy]: number[]) => cy * 16 - Math.min(sy * 0.16, 150),
-  );
-
-  const nearX = useTransform(smoothPx, [-1, 1], [-34, 34]);
-  const nearY = useTransform(
-    [smoothPy, smoothScroll],
-    ([cy, sy]: number[]) => cy * 22 - Math.min(sy * 0.22, 200),
-  );
-
-  const heroCrestY = useTransform(heroScroll, [0, 1], [0, -32]);
-  const heroTextY = useTransform(heroScroll, [0, 1], [0, 20]);
-  const dispatchLeftY = useTransform(dispatchScroll, [0, 1], [20, -20]);
-  const dispatchRightY = useTransform(dispatchScroll, [0, 1], [30, -28]);
-  const ledgerParallaxY = useTransform(ledgerScroll, [0, 1], [16, -16]);
-  const crestTiltX = useTransform(smoothPy, [-1, 1], [5, -5]);
-  const crestTiltY = useTransform(smoothPx, [-1, 1], [-7, 7]);
 
   const displayName = profile.full_name?.trim() || "Wizard";
   const firstName = displayName.split(/\s+/)[0] || "Wizard";
@@ -324,16 +469,18 @@ export default function DashboardClient({
     : null;
 
   const profileFields = [
-    { label: "Full Name", value: displayName, Icon: User },
+    { label: "Full Name", value: displayName, copyable: false, Icon: User },
     {
       label: "College",
       value: profile.college?.trim() || "BIT Patna",
+      copyable: false,
       Icon: GraduationCap,
     },
-    { label: "Email", value: email, Icon: Mail },
+    { label: "Email", value: email, copyable: true, Icon: Mail },
     {
       label: "Phone",
       value: profile.phone?.trim() || "Not provided",
+      copyable: Boolean(profile.phone?.trim()),
       Icon: Phone,
     },
   ] as const;
@@ -346,485 +493,392 @@ export default function DashboardClient({
     );
   };
 
+  const handleCopy = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(label);
+      window.setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      /* clipboard permission denied — ignore */
+    }
+  };
+
+  const init = prefersReduced ? false : "hidden";
+
   return (
     <main
-      ref={pageRef}
-      className="relative min-h-screen overflow-x-clip bg-[#05060a] px-4 pb-24 pt-24 text-zinc-100 transition-colors duration-500 sm:px-6 lg:px-8"
+      className="relative min-h-screen overflow-x-clip px-4 pb-20 pt-24 text-zinc-100 sm:px-6 lg:px-8"
       data-theme={themeAttributeForHouse(activeHouse)}
       data-house={activeHouse}
     >
-      {/* ─── FIXED HARRY POTTER PARALLAX SKY & FLOATING CANDLES ─── */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
-      >
-        <div
-          className="absolute inset-0 opacity-75"
-          style={{
-            background: [
-              "radial-gradient(75% 48% at 50% 4%, var(--brand-soft), transparent 72%)",
-              "radial-gradient(50% 42% at 12% 30%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 76%)",
-              "radial-gradient(55% 45% at 88% 78%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 78%)",
-            ].join(","),
-          }}
-        />
+      <CozyBackground reduced={prefersReduced} />
 
-        <div
-          className="absolute inset-0 opacity-30"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
-            backgroundSize: "46px 46px",
-            maskImage:
-              "radial-gradient(ellipse 90% 80% at 50% 45%, #000 35%, transparent 100%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 90% 80% at 50% 45%, #000 35%, transparent 100%)",
-          }}
-        />
-
-        {/* FAR LAYER: Moon & Starfield */}
-        <motion.div
-          style={prefersReduced ? undefined : { x: farX, y: farY }}
-          className="absolute -inset-6"
-        >
-          {STARS.map((star, idx) => (
-            <motion.span
-              key={idx}
-              className="absolute rounded-full bg-amber-100/80"
-              style={{
-                left: star.x,
-                top: star.y,
-                width: star.s,
-                height: star.s,
-              }}
-              animate={
-                prefersReduced
-                  ? { opacity: 0.35 }
-                  : { opacity: [0.2, 0.78, 0.2] }
-              }
-              transition={{
-                duration: 3.8 + (idx % 3),
-                delay: star.d,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            />
-          ))}
-
-          <svg
-            viewBox="0 0 64 64"
-            className="absolute right-8 top-20 h-12 w-12 opacity-30 sm:right-20 sm:top-24 sm:h-16 sm:w-16"
-            fill="none"
-          >
-            <path
-              d="M41 12C30.5 14 23 23.2 23 34c0 11.6 9.4 21 21 21 3.7 0 7.1-.9 10.1-2.6C48.8 55.3 41 58 32 58 17.6 58 6 46.4 6 32S17.6 6 32 6c3.2 0 6.2.6 9 1.6V12Z"
-              fill="var(--fg-brand)"
-            />
-          </svg>
-        </motion.div>
-
-        {/* MID LAYER: Levitating Great Hall Candles */}
-        <motion.div
-          style={prefersReduced ? undefined : { x: midX, y: midY }}
-          className="absolute -inset-8"
-        >
-          {CANDLES.map((c, idx) => (
-            <motion.div
-              key={idx}
-              className="absolute flex flex-col items-center"
-              style={{
-                left: c.left,
-                top: c.top,
-                transform: `scale(${c.scale})`,
-              }}
-              animate={prefersReduced ? undefined : { y: [0, -11, 0] }}
-              transition={{
-                duration: c.dur,
-                delay: c.delay,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            >
-              <span
-                className="h-2.5 w-1.5 rounded-full"
-                style={{
-                  background:
-                    "radial-gradient(circle, #fff3c4 15%, #f59e0b 65%, transparent 100%)",
-                  boxShadow: "0 0 10px 2px rgba(251, 191, 36, 0.55)",
-                }}
-              />
-              <span className="h-6 w-1.5 rounded-b-sm bg-gradient-to-b from-amber-100/80 to-amber-200/35" />
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* NEAR LAYER: Warm Golden Embers */}
-        <motion.div
-          style={prefersReduced ? undefined : { x: nearX, y: nearY }}
-          className="absolute -inset-6"
-        >
-          <span
-            className="absolute left-[18%] top-[24%] h-1.5 w-1.5 rounded-full opacity-55"
-            style={{ background: "var(--fg-brand)" }}
-          />
-          <span
-            className="absolute right-[22%] top-[34%] h-1.5 w-1.5 rounded-full opacity-45"
-            style={{ background: "var(--brand)" }}
-          />
-          <span
-            className="absolute bottom-[22%] left-[26%] h-1.5 w-1.5 rounded-full opacity-40"
-            style={{ background: "var(--fg-brand)" }}
-          />
-        </motion.div>
-      </div>
-
-      {/* ─── FOREGROUND PARALLAX PORTAL ─── */}
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-8 sm:gap-10">
-        {/* Top Navigation Bar */}
-        <motion.header
-          initial={prefersReduced ? false : { opacity: 0, y: -18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.3, delay: 0.1, ease: DASH_EASE }}
-          className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0a0b11]/80 px-4 py-3 backdrop-blur-md sm:px-6"
-        >
-          <Link
-            href="/"
-            className="font-orbiter inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-300 transition-colors hover:border-brand-border hover:text-zinc-100"
-          >
-            <ArrowLeft size={13} className="text-fg-brand" />
-            <span>Return Home</span>
-          </Link>
-
-          <span className="hidden font-mono text-[11px] tracking-[0.26em] text-fg-brand sm:inline-flex sm:items-center sm:gap-2">
-            <Sparkles size={12} />
-            GREAT HALL SANCTUARY
-            <Sparkles size={12} />
-          </span>
-
-          <LogoutButton />
-        </motion.header>
-
-        {/* ─── SECTION 1: GREAT HALL HERO & INTERACTIVE PARALLAX CREST PEDESTAL ─── */}
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-6 sm:gap-8">
+        {/* ── 1. Profile + House (top) ── */}
         <motion.section
-          ref={heroStageRef}
-          variants={sectionReveal}
-          initial={prefersReduced ? "visible" : "hidden"}
+          variants={fadeUp}
+          initial={init}
           animate="visible"
-          className="relative overflow-hidden rounded-3xl border border-brand-border bg-gradient-to-br from-[#12121b]/95 via-[#0a0b12]/95 to-[#07070b]/95 p-6 shadow-[0_28px_90px_rgba(0,0,0,0.72)] sm:p-10 lg:p-12"
+          className={`${card} p-5 sm:p-8 lg:p-10`}
         >
-          <motion.div
+          <span
             aria-hidden="true"
-            initial={prefersReduced ? false : { scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 0.75 }}
-            transition={{ duration: 1.85, delay: 0.35, ease: DASH_EASE }}
-            className="pointer-events-none absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-brand to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-brand-soft opacity-45 blur-3xl"
+            className="pointer-events-none absolute inset-x-10 top-0 h-px"
+            style={{
+              background:
+                "linear-gradient(90deg, transparent, var(--brand), transparent)",
+            }}
           />
 
-          <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
-            {/* Greeting & Acceptance Letter CTA */}
-            <motion.div
-              style={prefersReduced ? undefined : { y: heroTextY }}
-              variants={heroTextGroup}
-              initial={prefersReduced ? "visible" : "hidden"}
-              animate="visible"
-              className="flex flex-col gap-4 lg:col-span-7"
-            >
-              <motion.div
-                variants={slowRiseItem}
-                className="flex flex-wrap items-center gap-2.5"
-              >
-                <span className="font-orbiter inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-fg-brand">
+          <div className="grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
+            <div className="flex flex-col gap-4 lg:col-span-7">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-jakarta inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-fg-brand">
                   <ActiveHouseIcon size={12} />
-                  <span>{theme.name}</span>
+                  {theme.name}
                 </span>
-
                 {profile.is_bit && (
-                  <span className="font-orbiter inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
+                  <span className="font-jakarta inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-200">
                     <BadgeCheck size={12} className="text-fg-brand" />
-                    BIT Patna
+                    BIT Patna Student
                   </span>
                 )}
-              </motion.div>
+                {joinedLabel && (
+                  <span className="font-jakarta inline-flex items-center rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-[10.5px] text-zinc-400">
+                    Since {joinedLabel}
+                  </span>
+                )}
+              </div>
 
-              <motion.h1
-                variants={slowRiseItem}
-                className="font-serif text-4xl leading-[1.04] tracking-tight text-zinc-100 sm:text-6xl lg:text-7xl"
-              >
-                Welcome home,
-                <br />
-                <em className="italic text-fg-brand">{firstName}.</em>
-              </motion.h1>
+              <h1 className="font-cinzel text-3xl leading-[1.08] text-[#f7f2e7] sm:text-5xl lg:text-6xl">
+                Welcome back,{" "}
+                <em className="block font-serif text-4xl font-medium italic text-fg-brand sm:text-6xl lg:text-[4rem]">
+                  {firstName}.
+                </em>
+              </h1>
 
-              <motion.p
-                variants={slowRiseItem}
-                className="max-w-xl text-sm leading-relaxed text-zinc-300/85 sm:text-base"
-              >
-                The Great Hall candles burn for {theme.name}. Open your sealed
-                acceptance letter to step into your 3D Common Room, or chart
-                your quests across campus.
-              </motion.p>
+              <p className="max-w-xl font-jakarta text-[14.5px] leading-[1.7] text-zinc-300/90 sm:text-[15.5px]">
+                Pull up a chair by the fire. Your house is {theme.name} — step
+                into the Common Room or check the trials you&apos;ve entered
+                below.
+              </p>
 
-              <motion.div
-                variants={slowRiseItem}
-                className="flex flex-wrap items-center gap-3 pt-2"
-              >
-                {assignedHouse ? (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {assignedHouse && (
                   <button
                     type="button"
                     onClick={triggerCommonRoom}
-                    className="font-orbiter inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-brand px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-brand-on shadow-glow-brand transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-hover"
+                    className="font-jakarta inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-brand px-6 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-brand-on shadow-glow-brand transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-hover active:translate-y-0 active:scale-[0.97]"
                   >
                     <BookOpen size={15} />
-                    <span>Enter Common Room</span>
+                    Open Common Room
                   </button>
-                ) : null}
-
+                )}
                 <Link
-                  href="/registrations"
-                  className="font-orbiter inline-flex items-center gap-2 rounded-xl border border-brand-border bg-white/[0.03] px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-100 transition-colors hover:border-brand hover:bg-brand-soft"
+                  href="/events"
+                  className="group font-jakarta inline-flex items-center gap-2 rounded-full border border-brand-border bg-white/[0.03] px-5 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-zinc-100 transition-all duration-200 hover:border-brand hover:bg-brand-soft active:scale-[0.97]"
                 >
-                  <span>Explore Events</span>
-                  <ArrowUpRight size={15} className="text-fg-brand" />
+                  Explore Events
+                  <ArrowUpRight
+                    size={15}
+                    className="text-fg-brand transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  />
                 </Link>
-              </motion.div>
-            </motion.div>
+              </div>
+            </div>
 
-            {/* Parallax Arcane House Pedestal */}
-            <motion.div
-              initial={
-                prefersReduced
-                  ? false
-                  : { opacity: 0, y: 30, scale: 0.92 }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 1.85, delay: 0.42, ease: DASH_EASE }}
-              style={
-                prefersReduced
-                  ? undefined
-                  : { y: heroCrestY, x: crestTiltY, rotate: crestTiltX }
-              }
-              className="lg:col-span-5"
-            >
-              <div className="relative flex flex-col items-center overflow-hidden rounded-3xl border border-brand-border bg-[#0c0d14]/90 p-6 text-center shadow-2xl sm:p-7">
-                <motion.div
-                  aria-hidden="true"
-                  animate={prefersReduced ? undefined : { rotate: 360 }}
-                  transition={{
-                    duration: 42,
-                    repeat: Infinity,
-                    ease: "linear",
-                  }}
-                  className="pointer-events-none absolute top-5 h-36 w-36 rounded-full border border-dashed border-brand-border opacity-55"
-                />
-
-                <motion.div
-                  animate={prefersReduced ? undefined : { y: [0, -6, 0] }}
-                  transition={{
-                    duration: 5.2,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="relative z-10 flex h-28 w-28 items-center justify-center rounded-full border border-brand-border bg-brand-soft p-3.5 shadow-inner sm:h-32 sm:w-32"
-                >
+            {/* House card */}
+            <div className="lg:col-span-5">
+              <div className="group relative flex flex-col items-center rounded-3xl border border-brand-border bg-black/30 p-6 text-center transition-colors duration-300 hover:bg-black/40 sm:p-7">
+                <div className="flex h-24 w-24 items-center justify-center rounded-full border border-brand-border bg-brand-soft p-3 transition-transform duration-500 group-hover:scale-105 sm:h-28 sm:w-28">
                   <Image
                     src={houseLogoFor(activeHouse)}
                     width={96}
                     height={96}
                     alt={theme.name}
                     priority
-                    className="h-full w-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.85)]"
+                    className="h-full w-full object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.85)]"
                   />
-                </motion.div>
-
-                <div className="mt-5 flex flex-col items-center gap-1.5">
-                  <span className="font-orbiter text-[10px] font-semibold uppercase tracking-[0.24em] text-fg-brand">
-                    {lore ? lore.trait : "Technika House"}
-                  </span>
-                  <h2 className="font-serif text-3xl font-bold text-zinc-100">
-                    {theme.name}
-                  </h2>
-                  <p className="max-w-xs text-xs italic leading-relaxed text-zinc-400">
-                    {theme.motto}
-                  </p>
                 </div>
-
+                <span className="mt-4 font-jakarta text-[10px] font-semibold uppercase tracking-[0.24em] text-fg-brand">
+                  {lore ? lore.trait : "Technika House"}
+                </span>
+                <h2 className="font-cinzel text-2xl font-medium text-[#f7f2e7] sm:text-[1.7rem]">
+                  {theme.name}
+                </h2>
+                <p className="max-w-xs font-serif text-sm italic text-zinc-400">
+                  {theme.motto}
+                </p>
                 {lore && (
-                  <div className="mt-5 grid w-full grid-cols-2 gap-2.5 border-t border-white/10 pt-4 text-left text-[11px]">
-                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2">
-                      <span className="block font-mono text-[9px] uppercase tracking-wider text-zinc-400">
-                        Founder
-                      </span>
-                      <span className="font-medium text-zinc-100">
-                        {lore.founder}
-                      </span>
-                    </div>
-                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2">
-                      <span className="block font-mono text-[9px] uppercase tracking-wider text-zinc-400">
-                        Sanctuary
-                      </span>
-                      <span className="font-medium text-zinc-100">
-                        {lore.chamber}
-                      </span>
-                    </div>
+                  <div className="mt-5 grid w-full grid-cols-2 gap-2.5 border-t border-white/10 pt-4 text-left">
+                    {[
+                      ["Founder", lore.founder],
+                      ["Sanctuary", lore.chamber],
+                    ].map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2"
+                      >
+                        <span className="block font-jakarta text-[9.5px] uppercase tracking-wider text-zinc-400">
+                          {k}
+                        </span>
+                        <span className="font-jakarta text-[12px] font-medium text-zinc-100">
+                          {v}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-            </motion.div>
+            </div>
+          </div>
+
+          {/* Details ledger */}
+          <div className="mt-7 grid gap-3 border-t border-white/[0.09] pt-6 sm:grid-cols-2 lg:grid-cols-4">
+            {profileFields.map(({ label, value, copyable, Icon }) => {
+              const isCopied = copiedField === label;
+              return (
+                <div
+                  key={label}
+                  className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-border"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-jakarta text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                      <Icon size={12} className="text-fg-brand" />
+                      {label}
+                    </span>
+                    {copyable && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(label, value)}
+                        aria-label={`Copy ${label}`}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-jakarta text-[10px] text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-fg-brand active:scale-95"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check size={11} className="text-emerald-400" />
+                            <span className="text-emerald-300">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={11} />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  <span
+                    title={value}
+                    className="truncate font-jakarta text-sm font-medium text-zinc-100"
+                  >
+                    {value}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </motion.section>
 
-        {/* ─── SECTION 2: PARALLAX OWLERY POST & SPELLBOOK CHAMBERS ─── */}
-        <section ref={dispatchRef} className="grid gap-6 lg:grid-cols-12">
-          {/* Owlery Acceptance Letter Dispatch */}
+        {/* ── 2. Registered events + Acceptance letter ── */}
+        <section className="grid gap-6 lg:grid-cols-12">
           <motion.div
-            style={prefersReduced ? undefined : { y: dispatchLeftY }}
-            variants={sectionReveal}
-            initial={prefersReduced ? "visible" : "hidden"}
+            variants={fadeUp}
+            initial={init}
             whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
-            className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-3xl border border-brand-border bg-gradient-to-br from-[#14110c]/95 via-[#0e0c0a]/95 to-[#08080c]/95 p-6 shadow-xl sm:p-8 lg:col-span-5"
+            viewport={VIEW}
+            className={`${card} p-5 sm:p-7 lg:col-span-8`}
+          >
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.09] pb-4">
+              <div className="flex items-center gap-3">
+                <h2 className="font-cinzel text-xl font-medium text-[#f7f2e7] sm:text-2xl">
+                  Your Registered Events
+                </h2>
+                <span className="rounded-full border border-brand-border/60 bg-brand-soft px-2.5 py-0.5 font-jakarta text-[11px] font-semibold text-fg-brand">
+                  {registeredEvents.length}
+                </span>
+              </div>
+              <Link
+                href="/events"
+                className="group inline-flex items-center gap-1 font-jakarta text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-brand transition-opacity hover:opacity-80"
+              >
+                Browse
+                <ChevronRight
+                  size={14}
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </Link>
+            </div>
+
+            {registeredEvents.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/15 px-6 py-10 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-brand-border bg-brand-soft text-fg-brand">
+                  <ScrollText size={20} />
+                </span>
+                <p className="font-cinzel text-lg text-[#f7f2e7]">
+                  No trials entered yet
+                </p>
+                <p className="max-w-xs font-jakarta text-xs text-zinc-400">
+                  Events you register for will appear here.
+                </p>
+                <Link
+                  href="/events"
+                  className="mt-1 rounded-full bg-brand px-5 py-2.5 font-jakarta text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-on transition-all hover:bg-brand-hover active:scale-95"
+                >
+                  Find an event
+                </Link>
+              </div>
+            ) : (
+              <motion.ul
+                variants={stagger}
+                initial={init}
+                whileInView="visible"
+                viewport={VIEW}
+                className="flex flex-col gap-3"
+              >
+                {registeredEvents.map(
+                  ({ id, title, category, when, venue, status, Icon }) => (
+                    <motion.li key={id} variants={fadeUp}>
+                      <Link
+                        href="/events"
+                        className="group flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-border hover:bg-white/[0.05] active:scale-[0.99] sm:gap-4 sm:p-4"
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-fg-brand transition-transform duration-200 group-hover:scale-105 sm:h-12 sm:w-12">
+                          <Icon size={19} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <h3 className="truncate font-cinzel text-base text-[#f5efe2] transition-colors group-hover:text-fg-brand">
+                              {title}
+                            </h3>
+                            <span className="font-jakarta text-[9.5px] uppercase tracking-[0.18em] text-zinc-500">
+                              {category}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 font-jakarta text-xs text-zinc-400">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock size={12} className="text-fg-brand" />
+                              {when}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <MapPin size={12} className="text-fg-brand" />
+                              {venue}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`hidden shrink-0 rounded-full border px-2.5 py-1 font-jakarta text-[10px] font-semibold uppercase tracking-wider sm:inline-block ${
+                            status === "confirmed"
+                              ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+                              : "border-amber-400/30 bg-amber-500/10 text-amber-300"
+                          }`}
+                        >
+                          {status}
+                        </span>
+                        <ChevronRight
+                          size={16}
+                          className="shrink-0 text-zinc-500 transition-all duration-200 group-hover:translate-x-1 group-hover:text-fg-brand"
+                        />
+                      </Link>
+                    </motion.li>
+                  ),
+                )}
+              </motion.ul>
+            )}
+          </motion.div>
+
+          <motion.div
+            variants={fadeUp}
+            initial={init}
+            whileInView="visible"
+            viewport={VIEW}
+            className={`${card} flex flex-col justify-between gap-5 p-5 sm:p-7 lg:col-span-4`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
+                <span className="inline-flex items-center gap-1.5 font-jakarta text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
                   <Feather size={12} />
                   Owlery Post
                 </span>
-                <h2 className="mt-1.5 font-serif text-2xl text-zinc-100 sm:text-3xl">
-                  Your Acceptance Letter
+                <h2 className="mt-1.5 font-cinzel text-xl font-medium text-[#f7f2e7] sm:text-2xl">
+                  Acceptance Letter
                 </h2>
               </div>
-              <WandSparkles size={20} className="shrink-0 text-fg-brand" />
+              <WandSparkles size={18} className="shrink-0 text-fg-brand" />
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-amber-200/15 bg-black/40 p-5">
-              <div className="flex items-center gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-fg-brand">
-                  <ScrollText size={22} />
-                </span>
-                <div className="min-w-0">
-                  <p className="font-serif text-base text-amber-100">
-                    Sealed for {displayName}
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    Includes house seal, personalized ink scroll & 3D sanctuary
-                    entry.
-                  </p>
-                </div>
+            <div className="flex items-center gap-3.5 rounded-2xl border border-brand-border/60 bg-black/35 p-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-fg-brand">
+                <ScrollText size={20} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-cinzel text-sm text-fg-brand">
+                  Sealed for {displayName}
+                </p>
+                <p className="mt-0.5 font-jakarta text-xs text-zinc-400">
+                  House crest & common room pass.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-zinc-400">
-                Chamber: <strong className="text-zinc-200">{theme.name}</strong>
-              </span>
-              {assignedHouse && (
-                <button
-                  type="button"
-                  onClick={triggerCommonRoom}
-                  className="font-orbiter inline-flex cursor-pointer items-center gap-2 rounded-xl border border-brand-border bg-brand-soft px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-100 transition-all hover:border-brand hover:bg-brand hover:text-brand-on"
-                >
-                  <span>Unseal Letter</span>
-                  <ArrowUpRight size={14} />
-                </button>
-              )}
-            </div>
-          </motion.div>
-
-          {/* 4 Balanced Enchanted Directory Chambers */}
-          <motion.div
-            style={prefersReduced ? undefined : { y: dispatchRightY }}
-            variants={cardStagger}
-            initial={prefersReduced ? "visible" : "hidden"}
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.12 }}
-            className="grid gap-4 sm:grid-cols-2 lg:col-span-7"
-          >
-            {chambers.map(({ href, label, detail, tag, Icon }) => (
-              <motion.div key={href} variants={cardReveal}>
-                <Link
-                  href={href}
-                  className="group flex h-full flex-col justify-between gap-4 rounded-3xl border border-white/10 bg-[#0b0c13]/92 p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-brand-border hover:bg-[#10121c]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-fg-brand">
-                      <Icon size={19} />
-                    </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-400 transition-colors group-hover:text-fg-brand">
-                      {tag}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="font-serif text-2xl text-zinc-100 transition-colors group-hover:text-fg-brand">
-                      {label}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                      {detail}
-                    </p>
-                  </div>
-                </Link>
-              </motion.div>
-            ))}
+            {assignedHouse && (
+              <button
+                type="button"
+                onClick={triggerCommonRoom}
+                className="group inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-brand-border bg-brand-soft px-4 py-2.5 font-jakarta text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-brand transition-all hover:border-brand hover:bg-brand hover:text-brand-on active:scale-[0.97]"
+              >
+                Unseal
+                <ArrowUpRight
+                  size={13}
+                  className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </button>
+            )}
           </motion.div>
         </section>
 
-        {/* ─── SECTION 3: AGED DELEGATE LEDGER & HOUSE RELIC ─── */}
+        {/* ── 3. Quick chambers ── */}
         <motion.section
-          ref={ledgerRef}
-          style={prefersReduced ? undefined : { y: ledgerParallaxY }}
-          variants={sectionReveal}
-          initial={prefersReduced ? "visible" : "hidden"}
+          variants={stagger}
+          initial={init}
           whileInView="visible"
-          viewport={{ once: true, amount: 0.15 }}
-          className="relative overflow-hidden rounded-3xl border border-white/12 bg-[#0b0b11]/92 p-6 sm:p-8"
+          viewport={VIEW}
+          className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5"
         >
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex items-center gap-3">
-              <h2 className="font-serif text-2xl text-zinc-100 sm:text-3xl">
-                Delegate Ledger
-              </h2>
-              {lore && (
-                <span className="hidden rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[10px] text-zinc-300 sm:inline-block">
-                  Relic: {lore.relic}
-                </span>
-              )}
-            </div>
-
-            {joinedLabel && (
-              <span className="font-orbiter text-[11px] uppercase tracking-[0.16em] text-zinc-400">
-                Enrolled {joinedLabel}
-              </span>
-            )}
-          </div>
-
-          <motion.div
-            variants={ledgerStagger}
-            initial={prefersReduced ? "visible" : "hidden"}
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {profileFields.map(({ label, value, Icon }) => (
-              <motion.div
-                key={label}
-                variants={ledgerCellReveal}
-                className="flex flex-col gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors hover:border-brand-border"
+          {chambers.map(({ href, label, detail, Icon }) => (
+            <motion.div key={href} variants={fadeUp}>
+              <Link
+                href={href}
+                className="group flex h-full flex-col gap-4 rounded-2xl border border-white/[0.09] bg-[#130c08]/88 p-5 transition-all duration-200 hover:-translate-y-1 hover:border-brand-border hover:bg-[#1a110b] active:translate-y-0 active:scale-[0.98]"
               >
-                <span className="font-orbiter inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-                  <Icon size={12} className="text-fg-brand" />
-                  {label}
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-fg-brand transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                  <Icon size={17} />
                 </span>
-                <span className="truncate text-sm font-medium text-zinc-100">
-                  {value}
-                </span>
-              </motion.div>
-            ))}
-          </motion.div>
+                <div>
+                  <h3 className="font-cinzel text-[15px] font-medium text-[#f5efe2] transition-colors group-hover:text-fg-brand">
+                    {label}
+                  </h3>
+                  <p className="mt-1 font-jakarta text-xs leading-relaxed text-zinc-400">
+                    {detail}
+                  </p>
+                </div>
+              </Link>
+            </motion.div>
+          ))}
+        </motion.section>
+
+        {/* ── 4. Sign out (bottom) ── */}
+        <motion.section
+          variants={fadeUp}
+          initial={init}
+          whileInView="visible"
+          viewport={VIEW}
+          className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[#130c08]/80 px-5 py-4 text-center sm:flex-row sm:px-7 sm:text-left"
+        >
+          <p className="font-serif text-sm italic text-zinc-400">
+            Done for the evening? The fire will keep burning for you.
+          </p>
+          <LogoutButton className="w-full sm:w-auto" />
         </motion.section>
       </div>
     </main>

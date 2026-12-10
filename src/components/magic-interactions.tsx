@@ -11,6 +11,12 @@ export function MagicInteractions() {
 
   useEffect(() => {
     if (!enabled || !ready) return;
+    if (
+      window.matchMedia("(pointer: coarse)").matches &&
+      window.innerWidth < 768
+    ) {
+      return;
+    }
     const cleanup: (() => void)[] = [];
     const ctx = gsap.context(() => {
       // Distinct scroll speeds give the story section and Great Hall their own depth.

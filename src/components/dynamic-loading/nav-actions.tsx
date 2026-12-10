@@ -61,6 +61,7 @@ export function NavActions({
     >
       <Link
         href={user ? NAV_ACTIONS.commonRoom.href : NAV_ACTIONS.signInHref}
+        data-no-transition={user && pathname !== "/common-room" ? "" : undefined}
         onClick={(e) => {
           onNavigate?.();
           if (user && pathname !== "/common-room") {

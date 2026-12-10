@@ -193,7 +193,7 @@ export function MistLayer({
 
 /* ───────────────────────── stars ───────────────────────── */
 
-function Stars() {
+export function Stars() {
   const [a, b] = useMemo(() => {
     const r = mulberry32(7);
     const make = (n: number) =>
@@ -234,7 +234,7 @@ const EMBERS = Array.from({ length: 26 }, (_, i) => {
   };
 });
 
-function Embers() {
+export function Embers() {
   return (
     <>
       {EMBERS.map((e, i) => (

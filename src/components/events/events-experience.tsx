@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -37,6 +38,7 @@ import {
   type EventCategory,
   type EventData,
 } from "@/lib/events-data";
+import { spellBurst } from "@/components/spell-burst";
 import {
   FlameProvider,
   GobletBackdrop,
@@ -84,77 +86,15 @@ function seedOf(slug: string): number {
   return h >>> 0;
 }
 
-/* ──────────────────────────────────────────────────────────────────
-   Parchment edge filters (rendered once, referenced from the CSS module).
-   Displacement roughens the silhouette, then a thin eroded rim of the same
-   shape is filled with char so every edge looks singed rather than cut.
-   ────────────────────────────────────────────────────────────────── */
-
-const EDGE_FILTERS = [
-  { id: "tw-edge-0", freq: "0.022 0.03", seed: 3, scale: 15 },
-  { id: "tw-edge-1", freq: "0.03 0.024", seed: 8, scale: 13 },
-  { id: "tw-edge-2", freq: "0.026 0.026", seed: 14, scale: 17 },
-  { id: "tw-edge-3", freq: "0.034 0.028", seed: 21, scale: 14 },
-  { id: "tw-edge-sheet", freq: "0.02 0.05", seed: 17, scale: 12 },
-] as const;
-
-function ParchmentDefs() {
-  return (
-    <svg
-      width="0"
-      height="0"
-      style={{ position: "absolute" }}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        {EDGE_FILTERS.map((f) => (
-          <filter
-            key={f.id}
-            id={f.id}
-            x="-6%"
-            y="-6%"
-            width="112%"
-            height="112%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency={f.freq}
-              numOctaves="4"
-              seed={f.seed}
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale={f.scale}
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="rough"
-            />
-            <feMorphology
-              in="rough"
-              operator="erode"
-              radius="1.9"
-              result="inner"
-            />
-            <feComposite in="rough" in2="inner" operator="out" result="rim" />
-            <feFlood floodColor="#2a1304" floodOpacity="0.78" result="char" />
-            <feComposite in="char" in2="rim" operator="in" result="charRim" />
-            <feMerge>
-              <feMergeNode in="rough" />
-              <feMergeNode in="charRim" />
-            </feMerge>
-          </filter>
-        ))}
-      </defs>
-    </svg>
-  );
+function trackCardLight(e: PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse") return;
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
 }
 
 /* ──────────────────────────────────────────────────────────────────
-   One trial = one scroll the Goblet has spat out.
+   One trial = one dark aged-vellum scroll the Goblet has spat out.
    The Register action is a wax seal in the active house's colour.
    ────────────────────────────────────────────────────────────────── */
 
@@ -176,10 +116,11 @@ const EventScroll = memo(function EventScroll({
 
   return (
     <article
-      className={`${styles.scroll} ${styles[`edge${seed % 4}`]}`}
+      className={styles.scroll}
       style={vars}
+      onPointerMove={trackCardLight}
+      onPointerEnter={trackCardLight}
     >
-      <div className={styles.glow} aria-hidden="true" />
       <div className={styles.paper} aria-hidden="true" />
 
       <div className={styles.body}>
@@ -247,7 +188,10 @@ const EventScroll = memo(function EventScroll({
             onBlur={() => onFlare(false)}
             onTouchStart={() => onFlare(true)}
             onTouchEnd={() => onFlare(false)}
-            onClick={() => onFlare(true)}
+            onClick={(e) => {
+              onFlare(true);
+              spellBurst(e);
+            }}
           >
             Register
             <span className={styles.seal} aria-hidden="true">
@@ -486,7 +430,6 @@ export function EventsExperience() {
       data-house={activeHouse}
     >
       <FlameProvider override={pinkFlare ? CAST_FLARE : null}>
-        <ParchmentDefs />
         <GobletBackdrop />
 
         <main className={styles.main}>
@@ -524,7 +467,10 @@ export function EventsExperience() {
                   onBlur={() => setFlare(false)}
                   onTouchStart={() => setFlare(true)}
                   onTouchEnd={() => setFlare(false)}
-                  onClick={() => setFlare(true)}
+                  onClick={(e) => {
+                    setFlare(true);
+                    spellBurst(e);
+                  }}
                 >
                   <Flame size={18} aria-hidden="true" />
                   Cast Name Into Goblet
@@ -645,27 +591,24 @@ export function EventsExperience() {
               </button>
             </div>
           ) : (
-            <ul className={styles.grid} aria-label="Trials">
-              <AnimatePresence mode="popLayout" initial={false}>
-                {filteredEvents.map((ev) => (
-                  <motion.li
-                    key={ev.slug}
-                    layout="position"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.4, ease: EASE }}
-                    className={styles.item}
-                  >
-                    <EventScroll
-                      ev={ev}
-                      onBrief={openBrief}
-                      onFlare={setFlare}
-                    />
-                  </motion.li>
-                ))}
-              </AnimatePresence>
-            </ul>
+            <motion.ul
+              key={`${category}-${culturalTrack}-${query.trim().length > 0 ? "q" : "all"}`}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE }}
+              className={styles.grid}
+              aria-label="Trials"
+            >
+              {filteredEvents.map((ev) => (
+                <li key={ev.slug} className={styles.item}>
+                  <EventScroll
+                    ev={ev}
+                    onBrief={openBrief}
+                    onFlare={setFlare}
+                  />
+                </li>
+              ))}
+            </motion.ul>
           )}
         </main>
 

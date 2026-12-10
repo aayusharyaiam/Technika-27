@@ -838,6 +838,7 @@ export function SignupExperience({
         const isBit = isBitMesraEmail(authData.user.email || email);
 
         let userHouse: CanonicalHouse | null = null;
+        let hasCanonicalHouse = false;
         let storedIsBit: boolean | null = null;
         let hasProfileRow = false;
         try {
@@ -849,6 +850,7 @@ export function SignupExperience({
           hasProfileRow = Boolean(prof);
           storedIsBit = typeof prof?.is_bit === "boolean" ? prof.is_bit : null;
           userHouse = normalizeHouse(prof?.house);
+          hasCanonicalHouse = Boolean(userHouse);
         } catch {
           // ignore
         }
@@ -864,25 +866,37 @@ export function SignupExperience({
         const effectiveIsBit = isBit || storedIsBit === true;
         if (
           !hasProfileRow ||
+          !hasCanonicalHouse ||
           storedIsBit === null ||
           (isBit && storedIsBit !== true)
         ) {
           try {
-            await client.from("profiles").upsert(
-              {
-                id: authData.user.id,
-                full_name:
-                  (authData.user.user_metadata?.full_name as string) ||
-                  (authData.user.user_metadata?.display_name as string) ||
-                  authData.user.email?.split("@")[0] ||
-                  "Wizard",
-                college: (authData.user.user_metadata?.college as string) || "",
-                phone: (authData.user.user_metadata?.phone as string) || "",
-                house: userHouse,
-                is_bit: effectiveIsBit,
-              },
-              { onConflict: "id" },
-            );
+            if (hasProfileRow) {
+              await client
+                .from("profiles")
+                .update({
+                  ...(hasCanonicalHouse ? {} : { house: userHouse }),
+                  is_bit: effectiveIsBit,
+                })
+                .eq("id", authData.user.id);
+            } else {
+              await client.from("profiles").upsert(
+                {
+                  id: authData.user.id,
+                  full_name:
+                    (authData.user.user_metadata?.full_name as string) ||
+                    (authData.user.user_metadata?.display_name as string) ||
+                    authData.user.email?.split("@")[0] ||
+                    "Wizard",
+                  college:
+                    (authData.user.user_metadata?.college as string) || "",
+                  phone: (authData.user.user_metadata?.phone as string) || "",
+                  house: userHouse,
+                  is_bit: effectiveIsBit,
+                },
+                { onConflict: "id" },
+              );
+            }
             await client.auth.updateUser({
               data: { house: userHouse, is_bit: effectiveIsBit },
             });

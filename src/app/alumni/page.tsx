@@ -1,117 +1,149 @@
+import { Award, Flame, LockKeyhole, Sparkles } from "lucide-react";
 import { createPageMetadata } from "@/lib/seo";
 import { BreadcrumbsSchema } from "@/components/structured-data";
-import Image from "next/image";
-import { Droplets, LockKeyhole } from "lucide-react";
 import { BackLink } from "@/components/coming-soon";
-import { AlumniRegistry } from "@/components/alumni-registry";
-import styles from "@/components/alumni-registry.module.css";
-import { Divider, Eyebrow } from "@/components/ornaments";
-import { Reveal } from "@/components/reveal";
+import { AlumniDesk } from "@/components/Desk";
+import { Ink, Rise, Sheet, Stage } from "@/components/Ink";
 
 export const metadata = createPageMetadata("/alumni");
 
+const HAND = "font-[family-name:var(--font-hand)]";
+
 const memories = [
   {
+    numeral: "I",
     title: "The Goblet of Silicon",
-    type: "Ingenuity preserved",
+    type: "Ingenuity Preserved",
     description:
-      "The late nights. The first working prototype. The cheers that made it all worthwhile.",
-    image: 1,
-    color: "blue",
+      "The late nights, the first working prototype, and the cheers when everything finally clicked.",
+    Icon: Flame,
   },
   {
+    numeral: "II",
     title: "The Celestial Foundry",
-    type: "Possibility remembered",
+    type: "Possibility Remembered",
     description:
-      "Ideas that took flight. Friendships that found their orbit. A little brilliance that never faded.",
-    image: 2,
-    color: "gold",
+      "Ideas that took flight, friendships forged under deadlines, and ambition that stayed sharp.",
+    Icon: Sparkles,
   },
   {
+    numeral: "III",
     title: "The Alchemical Spark",
-    type: "Creativity immortalised",
+    type: "Creativity Immortalised",
     description:
-      "The experiments, the breakthroughs, and the people who made every moment extraordinary.",
-    image: 3,
-    color: "crimson",
+      "Stage moments, late-hour sprints, and breakthroughs that turned a festival into a legacy.",
+    Icon: Award,
   },
-];
+] as const;
 
 export default function AlumniPage() {
   return (
-    <div className={`inner-page ${styles.page}`}>
+    <Stage mist>
       <BreadcrumbsSchema path="/alumni" />
-      <AlumniRegistry />
-      <div className={`shell ${styles.archive}`}>
-        <section id="memories" className="memories-section">
-          <Reveal className="section-heading-row">
-            <div>
-              <Eyebrow>Pensieve archives</Eyebrow>
-              <h2>
-                Some memories <em>never lose their magic.</em>
-              </h2>
-            </div>
-            <p>
-              A glimpse into our enchanted archive.
-              <br />
-              The real stories will be unveiled soon.
+      <AlumniDesk />
+
+      {/* Pensieve Archive */}
+      <section
+        id="memories"
+        aria-labelledby="memories-heading"
+        className="mx-auto mt-16 max-w-6xl px-5 sm:mt-24 sm:px-8"
+      >
+        <div className="flex flex-col justify-between gap-4 border-t border-white/[0.08] pt-10 md:flex-row md:items-end">
+          <div>
+            <p className="font-jakarta text-[11px] font-semibold uppercase tracking-[0.26em] text-fg-brand">
+              The Pensieve · Alumni Archive
             </p>
-          </Reveal>
-          <div className="memory-grid">
-            {memories.map((memory, i) => (
-              <Reveal key={memory.title} delay={i * 0.1}>
-                <article className={`memory-card accent-${memory.color}`}>
-                  <div className="memory-image">
-                    <Image
-                      src={`/images/memory-${memory.image}.webp`}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      alt={
-                        memory.title === "The Goblet of Silicon"
-                          ? "An enchanted blue chalice in a Gothic library"
-                          : memory.title === "The Celestial Foundry"
-                            ? "Golden celestial astrolabes in a vaulted observatory"
-                            : "Glowing potions and an ancient cauldron in an alchemy workshop"
-                      }
-                    />
-                    <span>
-                      <Droplets size={11} /> MEMORY VIAL 0{i + 1}
+            <h2
+              id="memories-heading"
+              className="mt-2 font-cinzel text-[clamp(1.75rem,3.4vw,2.75rem)] font-medium leading-[1.14] text-[#f7f2e7]"
+            >
+              Some memories{" "}
+              <span className="font-serif italic font-medium text-fg-brand">
+                never lose their magic.
+              </span>
+            </h2>
+          </div>
+
+          <Ink
+            as="p"
+            delay={0.2}
+            className="max-w-sm font-jakarta text-[14px] leading-relaxed text-zinc-400"
+          >
+            Stories and snapshots from earlier Technika editions, preserved for
+            returning batches.
+          </Ink>
+        </div>
+
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          {memories.map(({ numeral, title, type, description, Icon }, i) => (
+            <Rise key={title} delay={i * 0.07}>
+              <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0a0c14]/85 p-6 backdrop-blur-[3px] transition-all duration-300 hover:-translate-y-1 hover:border-brand-border hover:shadow-[0_18px_40px_-24px_var(--brand)] sm:p-7">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-8 top-0 h-px opacity-65 transition-opacity group-hover:opacity-100"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, var(--brand), transparent)",
+                  }}
+                />
+
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-cinzel text-xs font-semibold tracking-[0.22em] text-zinc-500 transition-colors group-hover:text-zinc-300">
+                      FOLIO {numeral}
+                    </span>
+                    <span className="flex size-10 items-center justify-center rounded-full border border-brand-border bg-brand-soft text-fg-brand transition-transform duration-300 group-hover:scale-105">
+                      <Icon size={17} strokeWidth={1.4} aria-hidden />
                     </span>
                   </div>
-                  <div className="memory-copy">
-                    <span>{memory.type}</span>
-                    <h3>{memory.title}</h3>
-                    <p>{memory.description}</p>
-                    <small>
-                      <LockKeyhole size={11} />
-                      Archive sealed · coming soon
-                    </small>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
+
+                  <p className="mt-5 font-jakarta text-[10.5px] font-semibold uppercase tracking-[0.22em] text-fg-brand">
+                    {type}
+                  </p>
+                  <h3 className="mt-1.5 font-cinzel text-xl font-medium tracking-[0.015em] text-[#f5efe2]">
+                    {title}
+                  </h3>
+                  <p className="mt-2.5 font-jakarta text-[13.5px] leading-[1.68] text-zinc-400">
+                    {description}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex items-center gap-2 border-t border-white/[0.07] pt-3.5 font-jakarta text-[10.5px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+                  <LockKeyhole size={12} className="text-fg-brand" />
+                  <span>Archive sealed · Opening soon</span>
+                </div>
+              </article>
+            </Rise>
+          ))}
+        </div>
+      </section>
+
+      {/* Legacy ledger on torn, scorched parchment */}
+      <section className="mx-auto mt-16 max-w-2xl px-5 pb-24 sm:mt-24 sm:px-6">
+        {/* generous padding keeps every line well clear of the torn edge */}
+        <Sheet className="p-8 text-center text-[#eadbc0] sm:p-12">
+          <span aria-hidden className="text-3xl text-[#f0dab4]">
+            ✧
+          </span>
+          <Ink
+            as="h2"
+            className={`${HAND} mt-2 text-5xl font-bold leading-none text-[#faf2e1] sm:text-6xl`}
+          >
+            Old friends. New chapters.
+          </Ink>
+          <Ink
+            as="p"
+            delay={0.3}
+            className={`${HAND} mx-auto mt-4 max-w-md text-[1.65rem] font-semibold leading-snug text-[#eadbc0]`}
+          >
+            Reunions, mentorship sessions, and a celebration of the builders
+            behind Technika are taking shape. Your chapter is far from over.
+          </Ink>
+          <div className="mt-7 [&_a]:!font-semibold [&_a]:!text-[#f2ddb8] hover:[&_a]:!text-white">
+            <BackLink />
           </div>
-        </section>
-        <Reveal
-          className={`alumni-ledger parchment-sheet ${styles.legacyLedger}`}
-        >
-          <span className="ledger-star">✧</span>
-          <Eyebrow>The tome of everlasting kinship</Eyebrow>
-          <h2>
-            Old friends.
-            <br />
-            <em>New chapters.</em>
-          </h2>
-          <p>
-            Alumni reunions, mentorship opportunities, and a celebration of the
-            people who helped write the Technika story are being prepared. Your
-            chapter is far from over.
-          </p>
-          <Divider />
-          <BackLink />
-          <span className="coffee-ring" aria-hidden="true" />
-        </Reveal>
-      </div>
-    </div>
+        </Sheet>
+      </section>
+    </Stage>
   );
 }
