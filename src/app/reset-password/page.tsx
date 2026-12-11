@@ -16,7 +16,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 
 export const metadata = createPrivateMetadata(
   "Reset Password — A New Castle Key",
-  "Recover your Technika 2K26 account or choose a new password after email verification.",
+  "Recover your Technika 2K27 account or choose a new password after email verification.",
   "/reset-password",
 );
 

@@ -11,7 +11,7 @@ import { getServerSupabase } from "@/lib/supabase/server";
 
 export const metadata = createPrivateMetadata(
   "Sign In — Return to the Common Room",
-  "Sign in to your Technika 2K26 account and return to your common room.",
+  "Sign in to your Technika 2K27 account and return to your common room.",
   "/login",
 );
 
