@@ -27,12 +27,9 @@ export interface EventData {
   /** Kept for backwards compatibility across legacy imports. */
   status: string;
   requirements: string;
-  /** Registration handled by an external platform (opened in a new tab). */
+  /** Published registration destination on an external platform. */
   externalRegistrationUrl?: string;
 }
-
-export const HACKATHON_REGISTRATION_URL =
-  "https://unstop.com/p/hackathon-birla-institute-of-technology-bit-mesra-patna-campus-1848793";
 
 export const events: EventData[] = [
   // ───────────────────────── TASK I · TECHNICAL (16) ─────────────────────────
@@ -58,7 +55,8 @@ export const events: EventData[] = [
     status: "Planning",
     requirements:
       "Participant laptops, valid ID card verification, Git/submission readiness",
-    externalRegistrationUrl: HACKATHON_REGISTRATION_URL,
+    externalRegistrationUrl:
+      "https://unstop.com/p/hackathon-birla-institute-of-technology-bit-mesra-patna-campus-1848793",
   },
   {
     id: 2,

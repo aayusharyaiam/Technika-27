@@ -48,10 +48,11 @@ const nextConfig: NextConfig = {
       { source: "/home", destination: "/", statusCode: 301 },
       { source: "/contact-us", destination: "/contact", statusCode: 301 },
       { source: "/team", destination: "/members", statusCode: 301 },
-      // Legacy /events/<slug> URLs. /events/register is a real page and must
-      // not be redirected (it was, which broke every "Register" button).
+      { source: "/art-craft", destination: "/events", permanent: true },
+      { source: "/frame-focus", destination: "/events", permanent: true },
+      // The legacy registration page handles its own redirect and drops its query string.
       {
-        source: "/events/:path((?!register(?:/|$)).+)",
+        source: "/events/:path((?!register$).+)",
         destination: "/events",
         statusCode: 301,
       },
