@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. To enable account features and contact submissions, create `.env.local` from [`.env.example`](.env.example) if it does not exist and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Use the project’s publishable key. Public pages can build without Supabase credentials.
+Open <http://localhost:3000>. To enable account features and contact submissions, create `.env.local` from [`.env.example`](.env.example) if it does not exist and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Set `NEXT_PUBLIC_API_URL` to the Technika backend for event registrations and alumni payments. Use the project’s publishable key. Public pages can build without Supabase credentials.
 
 For a production preview, run `npm run build` followed by `npm start`.
 
@@ -21,7 +21,7 @@ For a production preview, run `npm run build` followed by `npm start`.
 | Routes | What they provide |
 | --- | --- |
 | `/`, `/timeline`, `/event-timeline` | Festival landing page and schedules |
-| `/registrations`, `/events`, `/events/register` | Registration hub, event registry, and event-specific forms |
+| `/registrations`, `/events` | Registration hub and event signups |
 | `/technical`, `/cultural`, `/esports` | Event track pages |
 | `/delegate`, `/delegate-registration`, `/delegate-group-registration`, `/accommodation` | Visiting delegation and accommodation information |
 | `/core`, `/devs` | Core committee and developers |
@@ -30,9 +30,13 @@ For a production preview, run `npm run build` followed by `npm start`.
 | `/register`, `/login`, `/reset-password` | Account creation, sign-in, and password recovery |
 | `/dashboard`, `/common-room` | Verified member dashboard and 3D common room |
 
-The hackathon links to Unstop for registration. The on-site event registration form is a frontend preview with backend persistence pending. Solo and group delegate registration show coming-soon pages.
+Verified BIT Patna student accounts and users with a confirmed alumni or delegate pass can register free from `/events`. BIT Patna students receive their festival passes offline through the college. The backend checks the verified roll-number email or confirmed pass before each signup. Confirmed events appear in the Dashboard and Common Room profile. The hackathon also links to Unstop.
 
-Eligible BIT Patna students receive their festival passes offline through the college and see free event registration in the UI. Signed-in students identified by their BIT Patna email or profile flag see an eligibility notice for delegate and accommodation portals. The frontend rules are in [`src/lib/entitlements.ts`](src/lib/entitlements.ts). Any registration backend must enforce those rules independently.
+The Events page loads eligibility and registered events together once per signed-in session on that page. Cards and event briefs share the result. Signup checks eligibility and saves the event in one database request, then the page updates the event in place.
+
+The alumni page displays the payment status saved in Supabase. **Refresh payment status** checks Eventrr on demand and updates the page in place. **Continue to payment** reuses the booking and its existing link while the link is valid. Eventrr webhooks and backend reconciliation update the saved status.
+
+For rollout, apply backend migrations `007_event_registrations.sql` and `008_optimize_event_eligibility.sql` and deploy the updated Technika backend. Set `NEXT_PUBLIC_API_URL` for the frontend deployment.
 
 ## Accounts and Supabase
 
@@ -46,6 +50,28 @@ Eligible BIT Patna students receive their festival passes offline through the co
 The site displays **8–10 January 2027** and **BIT Patna, Bihar**. Update the shared festival information in [`src/lib/festival.ts`](src/lib/festival.ts) when dates or venue details change. Event listings live in [`src/lib/events-data.ts`](src/lib/events-data.ts), and committee and developer information lives in [`src/lib/core-team.ts`](src/lib/core-team.ts) and [`src/lib/developers.ts`](src/lib/developers.ts).
 
 The castle sequence uses separate desktop and mobile frame sources. Configure `NEXT_PUBLIC_CDN_BASE` or `NEXT_PUBLIC_CDN_BASE_MOBILE` to override the defaults in [`src/lib/config.ts`](src/lib/config.ts).
+
+## Delegate portal and accommodation
+
+`/delegate`, `/delegate-registration` and `/delegate-group-registration` (individual pass, group rooms) and `/accommodation` are fully built but show **coming soon** until switched on. BIT Patna students always see an offline-pass notice instead (`src/lib/entitlements.ts`).
+
+Payments go through the backend (`NEXT_PUBLIC_API_URL`) and Eventrr:
+
+- **Delegate pass:** ₹699 per person, no discounts. A group room is paid once by its captain for every member and holds at most 10 delegates.
+- **Accommodation:** ₹1,499 per person for 3 nights with meals (as in 2K25). Not for BIT Patna students or paid alumni.
+
+The prices shown here (`src/lib/delegate/config.ts`, `src/lib/accommodation.ts`) are display only; the backend charges the Eventrr ticket prices, so keep them in sync.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_DELEGATE_PORTAL=open` | Replace the delegate coming-soon pages with the live portal. |
+| `NEXT_PUBLIC_ACCOMMODATION_PORTAL=open` | Replace the accommodation coming-soon page with booking. |
+| `NEXT_PUBLIC_DELEGATE_API_URL` | Optional: a different backend for the delegate portal (defaults to `NEXT_PUBLIC_API_URL`). |
+| `NEXT_PUBLIC_DELEGATE_API=mock` | Local testing only: an in-browser mock answers every delegate request (ignored in production builds). |
+
+The committed `.env.development` opens both portals for `npm run dev` only. Production builds keep showing "coming soon" until the variables are set in Vercel. In mock mode, joining any unknown 15-character room code creates a demo room. Reset the mock with `localStorage.removeItem("technika27_delegate_mock")`.
+
+Backend endpoints and rules: see the backend README (Delegate, Accommodation).
 
 ## Checks
 

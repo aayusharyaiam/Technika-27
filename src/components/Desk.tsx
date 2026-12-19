@@ -25,15 +25,16 @@ import {
 } from "@/lib/alumni-registry";
 import { useAuth } from "@/components/auth-provider";
 import { Ink, Rise, Sheet } from "./Ink";
+import { TicketQr } from "./ticket-qr";
 
-const FOLIO =
+export const FOLIO =
   "flex justify-between gap-3 font-jakarta text-[10px] font-semibold uppercase tracking-[0.22em] text-[#e6cfab]";
-const KICKER =
+export const KICKER =
   "font-jakarta text-[11px] font-semibold uppercase tracking-[0.22em] text-[#f0dab4]";
-const INPUT =
+export const INPUT =
   "w-full rounded-lg border border-[#e6c99b]/30 bg-[#291b10]/85 px-3.5 py-2.5 font-jakarta text-[15px] text-[#faf2e1] outline-none transition placeholder:text-[#ccb48f]/65 focus:border-[#f2d6a2] focus:bg-[#332216] disabled:opacity-60 read-only:bg-[#24170e]/65 read-only:text-[#e6d2b0]";
 
-function Seal({ size = 64 }: { size?: number }) {
+export function Seal({ size = 64 }: { size?: number }) {
   return (
     <span
       aria-hidden
@@ -112,14 +113,14 @@ function ReunionCountdown() {
   );
 }
 
-function trackCardSpot(e: PointerEvent<HTMLElement>) {
+export function trackCardSpot(e: PointerEvent<HTMLElement>) {
   if (e.pointerType !== "mouse") return;
   const r = e.currentTarget.getBoundingClientRect();
   e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
   e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
 }
 
-function Field({
+export function Field({
   id,
   label,
   children,
@@ -139,15 +140,15 @@ function Field({
 }
 
 const EMPTY_DRAFT: AlumniDraft = { name: "", yearOfPassing: "", phone: "", email: "" };
-const BUTTON =
+export const BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#f2d6a2]/60 bg-[#7a1f1d] px-5 py-2.5 font-jakarta text-sm font-semibold text-[#faf2e1] transition hover:bg-[#8e2422] disabled:opacity-60";
-const NOTICE =
+export const NOTICE =
   "mt-4 flex items-center gap-2 rounded-lg border border-[#e6c99b]/25 bg-[#291b10]/70 px-4 py-3 font-jakarta text-sm font-semibold text-[#f0dfc2]";
 
 function RegistrationParchment() {
   const { user, loading } = useAuth();
   const [reg, setReg] = useState<AlumniStatus | null>(null);
-  const [ticketId, setTicketId] = useState("");
+  const [ticket, setTicket] = useState<{ ticketId: string; qrData: string } | null>(null);
   const [draft, setDraft] = useState<AlumniDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -164,7 +165,7 @@ function RegistrationParchment() {
     (async () => {
       try {
         const [status, profile] = await Promise.all([
-          getAlumniStatus(),
+          getAlumniStatus(controller.signal),
           readAlumniProfile(userId, controller.signal),
         ]);
         if (controller.signal.aborted) return;
@@ -182,7 +183,7 @@ function RegistrationParchment() {
         setReg(status);
         if (status.status === "confirmed") {
           const ticket = await getAlumniTicket().catch(() => null);
-          if (!controller.signal.aborted && ticket) setTicketId(ticket.ticketId);
+          if (!controller.signal.aborted && ticket) setTicket(ticket);
         }
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load your registration.");
@@ -209,32 +210,34 @@ function RegistrationParchment() {
     setSubmitting(false);
   };
 
-  const [refreshing, setRefreshing] = useState(false);
-  // Booking exists: the backend syncs the payment with Eventrr (a paid booking
-  // is saved as confirmed) and issues a fresh link for an unpaid one.
-  const refreshPayment = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
+  const [paymentAction, setPaymentAction] = useState<"status" | "resume" | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const refreshPayment = async (action: "status" | "resume") => {
+    if (paymentAction) return;
+    setPaymentAction(action);
+    setPaymentNotice("");
     setError("");
     try {
-      const result = await refreshAlumniPayment();
-      if (result.status === "pending_payment" && result.paymentUrl) {
-        window.location.href = result.paymentUrl; // PhonePe; returns to /alumni
+      const result = await refreshAlumniPayment(action);
+      if (action === "resume" && result.status === "pending_payment" && result.paymentUrl) {
+        window.location.href = result.paymentUrl;
         return;
       }
-      // Keep the saved details; drop the old link, it is no longer valid.
-      setReg((r) => {
-        const prev = r && r.status !== "unregistered" ? r : undefined;
-        return { status: result.status, details: prev?.details, bookingId: result.bookingId ?? prev?.bookingId };
+      setReg((current) => {
+        const previous = current?.status !== "unregistered" ? current : null;
+        return { status: result.status, details: previous?.details, bookingId: result.bookingId ?? previous?.bookingId };
       });
       if (result.status === "confirmed") {
         const ticket = await getAlumniTicket().catch(() => null);
-        if (ticket) setTicketId(ticket.ticketId);
+        if (ticket) setTicket(ticket);
+      } else if (result.status === "pending_payment") {
+        setPaymentNotice("Payment is still pending.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not refresh the payment status.");
+    } finally {
+      setPaymentAction(null);
     }
-    setRefreshing(false);
   };
 
   const set = (key: keyof AlumniDraft) => (e: { target: { value: string } }) =>
@@ -243,7 +246,8 @@ function RegistrationParchment() {
   const confirmed = reg?.status === "confirmed";
   const pending = reg?.status === "pending_payment";
   const hasBooking = reg?.status === "pending_payment" && !!reg.bookingId;
-  const formLocked = !user || !reg || confirmed || submitting || hasBooking;
+  const blocked = reg?.status === "unregistered" ? reg.blocked : undefined;
+  const formLocked = !user || !reg || confirmed || submitting || hasBooking || !!blocked;
 
   return (
     <Sheet className="p-6 text-[#eadbc0] sm:p-10">
@@ -266,15 +270,21 @@ function RegistrationParchment() {
           <p role="status" className={NOTICE}>
             <ShieldCheck size={16} aria-hidden />
             Registration confirmed. Payment received.
-            {ticketId && <span className="ml-auto font-mono text-xs">{ticketId}</span>}
+          </p>
+        ) : blocked ? (
+          <p role="status" className={NOTICE}>
+            <LockKeyhole size={16} aria-hidden />
+            {blocked}
           </p>
         ) : pending ? (
           <p role="status" className={NOTICE}>
-            Payment pending.
+            {paymentNotice || "Payment pending."}
           </p>
         ) : reg?.status === "failed" ? (
           <p role="status" className={NOTICE}>Your last payment didn’t go through. Please try again.</p>
         ) : null}
+
+        {confirmed && ticket && <TicketQr value={ticket.qrData} ticketId={ticket.ticketId} className="mt-5" />}
 
         <div className="mt-5 font-jakarta text-sm leading-relaxed">
           <p className="text-xl font-semibold text-[#faf2e1]">₹1,499 (INR)</p>
@@ -308,13 +318,16 @@ function RegistrationParchment() {
             </p>
           )}
 
-          {user && reg && !confirmed && (hasBooking ? (
-            // Booking exists: only sync the payment / fetch a fresh link.
-            <button type="button" onClick={refreshPayment} disabled={refreshing} className={`mt-6 ${BUTTON}`}>
-              {refreshing ? "Checking payment…" : "Refresh payment"}
-            </button>
+          {user && reg && !confirmed && !blocked && (hasBooking ? (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" onClick={() => refreshPayment("resume")} disabled={paymentAction !== null} className={BUTTON}>
+                {paymentAction === "resume" ? "Opening payment…" : "Continue to payment"}
+              </button>
+              <button type="button" onClick={() => refreshPayment("status")} disabled={paymentAction !== null} className={`${BUTTON} bg-transparent`}>
+                {paymentAction === "status" ? "Checking payment…" : "Refresh payment status"}
+              </button>
+            </div>
           ) : (
-            // No booking yet: create one and go to payment.
             <button type="submit" disabled={submitting} className={`mt-6 ${BUTTON}`}>
               {submitting ? "Creating booking…" : pending ? "Create booking · ₹1,499" : "Register & pay ₹1,499"}
             </button>
@@ -527,7 +540,7 @@ export function AlumniDesk() {
           </Rise>
         </div>
 
-        <RegistrationParchment />
+        <RegistrationParchment key={user?.id ?? "visitor"} />
       </div>
     </div>
   );
