@@ -275,7 +275,6 @@ export function EventsExperience() {
                   Event timeline <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
               </div>
-
             </motion.div>
 
             <div className={styles.heroStage}>
