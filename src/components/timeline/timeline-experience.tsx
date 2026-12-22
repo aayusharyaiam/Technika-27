@@ -28,8 +28,6 @@ import {
   MapPin,
   Maximize2,
   Music,
-  Pause,
-  Play,
   ScrollText,
   Search,
   Sparkles,
@@ -75,26 +73,13 @@ const ITINERARY_STORAGE_KEY = "technika27-timeline-itinerary";
 const PINNED_ONGOING_STORAGE_KEY = "technika27-timeline-ongoing-pins";
 const VALID_SLUGS = new Set(events.map((ev) => ev.slug));
 const EASE = [0.16, 1, 0.3, 1] as const;
-
-type ScrollSpeed = "slow" | "medium" | "fast";
-const SPEED_PX_PER_SEC: Record<ScrollSpeed, number> = {
-  slow: 26,
-  medium: 44,
-  fast: 70,
-};
+const AUTO_SCROLL_PX_PER_SEC = 44;
 
 const CATEGORY_ICON: Record<EventCategory, typeof Cpu> = {
   Technical: Cpu,
   Cultural: Music,
   Fun: Gamepad2,
 };
-
-const TRACK_TABS: { id: TrackFilter; label: string }[] = [
-  { id: "All", label: "All Tracks" },
-  { id: "Technical", label: "I · Technical" },
-  { id: "Cultural", label: "II · Cultural" },
-  { id: "Fun", label: "III · Arena" },
-];
 
 const CULTURAL_DISCIPLINES: ("All" | CulturalTrack)[] = [
   "All",
@@ -354,7 +339,6 @@ export function TimelineExperience() {
   const [category, setCategory] = useState<TrackFilter>("All");
   const [culturalTrack, setCulturalTrack] = useState<"All" | CulturalTrack>("All");
   const [venue, setVenue] = useState<string>("All");
-  const [showAllVenues, setShowAllVenues] = useState(false);
   const [query, setQuery] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventData | null>(null);
@@ -366,16 +350,17 @@ export function TimelineExperience() {
   const [sponsorIdx, setSponsorIdx] = useState(0);
   const [sponsorPaused, setSponsorPaused] = useState(false);
 
-  // Auto-scroll + Smart Board Fullscreen presentation state
+  // Fullscreen & hover pause state (auto-scroll runs continuously by default)
   const [smartBoard, setSmartBoard] = useState(false);
-  const [autoScroll, setAutoScroll] = useState(false);
-  const [speed, setSpeed] = useState<ScrollSpeed>("medium");
   const [feedPausedByPointer, setFeedPausedByPointer] = useState(false);
 
   const briefTrigger = useRef<HTMLElement | null>(null);
   const feedViewportRef = useRef<HTMLDivElement | null>(null);
   const exactScrollTopRef = useRef(0);
+  const lastWrittenScrollTopRef = useRef(0);
   const endPauseUntilRef = useRef(0);
+  const manualPauseUntilRef = useRef(0);
+  const modeSyncUntilRef = useRef(0);
 
   const {
     slugs: savedSlugs,
@@ -411,26 +396,33 @@ export function TimelineExperience() {
     return () => window.clearInterval(timer);
   }, [reduced, sponsorPaused, sponsorHeadlines.length]);
 
-  // Sync html[data-smartboard="true"] so navbar/footer/scrollbar hide cleanly
+  // Sync html[data-smartboard="true"] & pause outer Lenis while in Full screen
   useEffect(() => {
+    const win = window as unknown as {
+      lenis?: { stop?: () => void; start?: () => void };
+    };
     if (!smartBoard) {
       delete document.documentElement.dataset.smartboard;
       return;
     }
     document.documentElement.dataset.smartboard = "true";
+    win.lenis?.stop?.();
     return () => {
       delete document.documentElement.dataset.smartboard;
+      win.lenis?.start?.();
     };
   }, [smartBoard]);
 
   const applySmartBoard = (next: boolean) => {
     setSmartBoard(next);
     if (next) {
-      if (!reduced) setAutoScroll(true);
+      manualPauseUntilRef.current = 0;
+      endPauseUntilRef.current = 0;
+      modeSyncUntilRef.current = performance.now() + 250;
       setFeedPausedByPointer(false);
       requestBoardFullscreen();
     } else {
-      setAutoScroll(false);
+      modeSyncUntilRef.current = performance.now() + 250;
       exitBoardFullscreen();
     }
   };
@@ -440,14 +432,13 @@ export function TimelineExperience() {
     const onFsChange = () => {
       if (!document.fullscreenElement && smartBoard) {
         setSmartBoard(false);
-        setAutoScroll(false);
       }
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, [smartBoard]);
 
-  // Global keyboard shortcuts: F toggles Smart Board, Escape exits Smart Board
+  // Global keyboard shortcuts: F toggles Full screen, Escape exits Full screen
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -459,7 +450,6 @@ export function TimelineExperience() {
       if (e.key === "Escape" && smartBoard && !selectedEvent) {
         e.preventDefault();
         setSmartBoard(false);
-        setAutoScroll(false);
         exitBoardFullscreen();
         return;
       }
@@ -475,11 +465,12 @@ export function TimelineExperience() {
         e.preventDefault();
         if (smartBoard) {
           setSmartBoard(false);
-          setAutoScroll(false);
           exitBoardFullscreen();
         } else {
           setSmartBoard(true);
-          if (!reduced) setAutoScroll(true);
+          manualPauseUntilRef.current = 0;
+          endPauseUntilRef.current = 0;
+          modeSyncUntilRef.current = performance.now() + 250;
           setFeedPausedByPointer(false);
           requestBoardFullscreen();
         }
@@ -487,15 +478,29 @@ export function TimelineExperience() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [smartBoard, selectedEvent, reduced]);
+  }, [smartBoard, selectedEvent]);
 
-  // Smooth 60fps auto-scroll loop with sub-pixel accumulator & loop-back at bottom
+  const pauseForUserScroll = (ms = 2600) => {
+    manualPauseUntilRef.current = performance.now() + ms;
+    const el = feedViewportRef.current;
+    if (el) {
+      exactScrollTopRef.current = el.scrollTop;
+      lastWrittenScrollTopRef.current = el.scrollTop;
+    }
+  };
+
+  // Continuous 60fps auto-scroll loop (yields cleanly whenever user scrolls manually)
   useEffect(() => {
-    if (!autoScroll || feedPausedByPointer) return;
+    if (reduced || (!smartBoard && feedPausedByPointer)) return;
     const el = feedViewportRef.current;
     if (!el) return;
 
     exactScrollTopRef.current = el.scrollTop;
+    lastWrittenScrollTopRef.current = el.scrollTop;
+    if (smartBoard) {
+      manualPauseUntilRef.current = 0;
+      endPauseUntilRef.current = 0;
+    }
     let raf = 0;
     let last = performance.now();
 
@@ -505,24 +510,26 @@ export function TimelineExperience() {
 
       const maxScrollTop = el.scrollHeight - el.clientHeight;
       if (maxScrollTop > 4) {
-        // Sync if user manually dragged scrollbar / wheel
-        if (Math.abs(el.scrollTop - exactScrollTopRef.current) > 4) {
+        if (Math.abs(el.scrollTop - lastWrittenScrollTopRef.current) > 1.5) {
           exactScrollTopRef.current = el.scrollTop;
+          lastWrittenScrollTopRef.current = el.scrollTop;
         }
 
-        if (now < endPauseUntilRef.current) {
+        if (now < endPauseUntilRef.current || now < manualPauseUntilRef.current) {
           raf = requestAnimationFrame(step);
           return;
         }
 
-        const nextTop = exactScrollTopRef.current + SPEED_PX_PER_SEC[speed] * (dt / 1000);
+        const nextTop = exactScrollTopRef.current + AUTO_SCROLL_PX_PER_SEC * (dt / 1000);
         if (nextTop >= maxScrollTop - 1) {
           exactScrollTopRef.current = 0;
           el.scrollTop = 0;
+          lastWrittenScrollTopRef.current = el.scrollTop;
           endPauseUntilRef.current = now + 2000;
         } else {
           exactScrollTopRef.current = nextTop;
           el.scrollTop = nextTop;
+          lastWrittenScrollTopRef.current = el.scrollTop;
         }
       }
       raf = requestAnimationFrame(step);
@@ -530,7 +537,7 @@ export function TimelineExperience() {
 
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [autoScroll, feedPausedByPointer, speed]);
+  }, [reduced, smartBoard, feedPausedByPointer]);
 
   // Filter events (in Smart Board mode show all programme unless manually narrowed before presenting)
   const filteredEvents = useMemo(() => {
@@ -585,7 +592,6 @@ export function TimelineExperience() {
     [savedSlugSet],
   );
 
-  const displayedVenues = showAllVenues ? venues : venues.slice(0, 6);
   const hasActiveFilters =
     selectedDay !== "all" ||
     category !== "All" ||
@@ -652,8 +658,21 @@ export function TimelineExperience() {
 
   const currentSponsor = sponsorHeadlines[sponsorIdx % sponsorHeadlines.length];
   const remaining = nowMs ? getTimeRemaining(nowMs) : null;
-  const cycleSpeed = () =>
-    setSpeed((s) => (s === "slow" ? "medium" : s === "medium" ? "fast" : "slow"));
+
+  const trackSelectValue =
+    category === "Cultural" && culturalTrack !== "All"
+      ? `Cultural:${culturalTrack}`
+      : category;
+
+  const handleTrackSelectChange = (val: string) => {
+    if (val.startsWith("Cultural:")) {
+      setCategory("Cultural");
+      setCulturalTrack(val.slice("Cultural:".length) as CulturalTrack);
+      return;
+    }
+    setCategory(val as TrackFilter);
+    setCulturalTrack("All");
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -707,33 +726,34 @@ export function TimelineExperience() {
               </div>
             </header>
           ) : (
-            /* ─── Standard Editorial Masthead ─── */
+            /* ─── Compact Masthead (Keeps Timeline Immediately Above the Fold) ─── */
             <section className={styles.hero} aria-labelledby="timeline-heading">
-              <motion.div
-                className={styles.heroText}
-                initial={reduced ? false : { opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease: EASE }}
-              >
+              <div className={styles.heroText}>
                 <h1 id="timeline-heading" className={`font-harryp ${styles.title}`}>
                   Festival Timeline
                 </h1>
-
                 <p className={styles.lede}>
-                  The Great Hall chronicle for Technika &rsquo;27 at BIT Patna. Track live
-                  trials pinned on stage, auto-scroll the day-by-day programme on a Smart
-                  Board, or assemble your personal Triwizard itinerary across all{" "}
-                  {stats.total} competitions.
+                  Technika &rsquo;27 · {festival.dateLabel} · {festival.location} ·{" "}
+                  {stats.total} competitions
                 </p>
+              </div>
 
-                <div className={styles.heroFacts}>
-                  <span className={styles.heroFact}>
-                    <CalendarDays size={16} aria-hidden="true" />
-                    {festival.dateLabel}
+              <div className={styles.heroRight}>
+                <div
+                  className={styles.hourglassCompact}
+                  aria-label="Opening ceremony countdown and live clock"
+                >
+                  <Clock3 size={14} aria-hidden="true" />
+                  <span className={styles.hourglassNums}>
+                    {remaining
+                      ? `${remaining[0]}d ${String(remaining[1]).padStart(2, "0")}h ${String(remaining[2]).padStart(2, "0")}m ${String(remaining[3]).padStart(2, "0")}s`
+                      : "—"}
                   </span>
-                  <span className={styles.heroFact}>
-                    <MapPin size={16} aria-hidden="true" />
-                    {festival.location}
+                  <span className={styles.hourglassDivider} aria-hidden="true">
+                    ·
+                  </span>
+                  <span className={styles.hourglassClock}>
+                    {nowMs ? `${formatIstClock(nowMs)} IST` : "IST —"}
                   </span>
                 </div>
 
@@ -743,7 +763,7 @@ export function TimelineExperience() {
                     onClick={() => applySmartBoard(true)}
                     className={styles.primaryBtn}
                   >
-                    <Maximize2 size={15} aria-hidden="true" />
+                    <Maximize2 size={14} aria-hidden="true" />
                     Full screen
                   </button>
 
@@ -753,60 +773,18 @@ export function TimelineExperience() {
                     onClick={handleSaveFestivalDates}
                   >
                     {festivalSaved ? (
-                      <Check size={15} aria-hidden="true" />
+                      <Check size={14} aria-hidden="true" />
                     ) : (
-                      <CalendarPlus size={15} aria-hidden="true" />
+                      <CalendarPlus size={14} aria-hidden="true" />
                     )}
-                    {festivalSaved ? "Dates saved (.ics)" : "Save dates (.ics)"}
+                    {festivalSaved ? "Saved (.ics)" : "Save dates"}
                   </button>
 
                   <Link href="/events" className={styles.secondaryBtn}>
-                    Event registry <ArrowUpRight size={15} aria-hidden="true" />
+                    All events <ArrowUpRight size={14} aria-hidden="true" />
                   </Link>
                 </div>
-              </motion.div>
-
-              <motion.aside
-                className={styles.hourglass}
-                aria-label="Festival hourglass countdown and live clock"
-                initial={reduced ? false : { opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.1, ease: EASE }}
-              >
-                <div className={styles.hourglassHead}>
-                  <h2 className={styles.hourglassTitle}>Great Hall Hourglass</h2>
-                  <span className={styles.liveClock}>
-                    <Clock3 size={14} aria-hidden="true" />
-                    {nowMs ? `${formatIstClock(nowMs)} IST` : "IST —"}
-                  </span>
-                </div>
-
-                <div className={styles.countdownGrid} aria-label="Time until opening ceremony">
-                  {["Days", "Hours", "Minutes", "Seconds"].map((label, i) => (
-                    <div key={label} className={styles.countdownUnit}>
-                      <span className={styles.countdownValue}>
-                        {remaining ? String(remaining[i]).padStart(2, "0") : "—"}
-                      </span>
-                      <span className={styles.countdownLabel}>{label}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <dl className={styles.relicStats}>
-                  <div>
-                    <dt>Days</dt>
-                    <dd>{festivalDays.length}</dd>
-                  </div>
-                  <div>
-                    <dt>Trials</dt>
-                    <dd>{stats.total}</dd>
-                  </div>
-                  <div>
-                    <dt>Venues</dt>
-                    <dd>{stats.venueCount}</dd>
-                  </div>
-                </dl>
-              </motion.aside>
+              </div>
             </section>
           )}
 
@@ -964,190 +942,145 @@ export function TimelineExperience() {
               {!smartBoard && (
                 <div className={styles.controlsDeck}>
                   <section className={styles.controls} aria-label="Timeline filters and itinerary">
-                  <div className={styles.controlsTop}>
-                    <div className={styles.searchWrap}>
-                      <label htmlFor="timeline-search" className={styles.srOnly}>
-                        Search trials, venues, or disciplines
-                      </label>
-                      <Search size={17} className={styles.searchIcon} aria-hidden="true" />
-                      <input
-                        id="timeline-search"
-                        type="search"
-                        value={query}
-                        onChange={(e) =>
-                          setQuery(cleanTyping(e.target.value, INPUT_LIMITS.search))
-                        }
-                        maxLength={INPUT_LIMITS.search}
-                        placeholder="Search trial, venue, or discipline"
-                        className={styles.searchInput}
-                      />
-                      {query.length > 0 && (
-                        <button
-                          type="button"
-                          className={styles.clearSearchBtn}
-                          aria-label="Clear search query"
-                          onClick={() => setQuery("")}
-                        >
-                          <X size={15} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className={styles.toolbarGroup}>
-                      <button
-                        type="button"
-                        aria-pressed={savedOnly}
-                        onClick={() => setSavedOnly((prev) => !prev)}
-                        className={`${styles.pillBtn} ${savedOnly ? styles.pillBtnActive : ""}`}
-                      >
-                        <Bookmark size={14} aria-hidden="true" />
-                        My Itinerary
-                        <span className={styles.pillCount}>{savedSlugs.length}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleExportItinerary}
-                        disabled={savedEvents.length === 0}
-                        className={styles.pillBtn}
-                      >
-                        <Download size={14} aria-hidden="true" />
-                        Export (.ics)
-                      </button>
-
-                      {savedSlugs.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            clearItinerary();
-                            setSavedOnly(false);
-                            setAnnouncement("Cleared your saved itinerary.");
-                          }}
-                          className={styles.resetLink}
-                        >
-                          Clear saved
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Day Filter Pills */}
-                  <div className={styles.filterRow} role="group" aria-label="Filter by festival day">
-                    <span className={styles.chipLabel}>Day</span>
-                    <button
-                      type="button"
-                      aria-pressed={selectedDay === "all"}
-                      onClick={() => setSelectedDay("all")}
-                      className={`${styles.chipBtn} ${selectedDay === "all" ? styles.chipBtnActive : ""}`}
-                    >
-                      All Programme ({stats.total})
-                    </button>
-                    {festivalDays.map((dayItem) => {
-                      const count = stats.dayCounts[dayItem.day];
-                      const active = selectedDay === dayItem.day;
-                      return (
-                        <button
-                          key={dayItem.day}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setSelectedDay(dayItem.day)}
-                          className={`${styles.chipBtn} ${active ? styles.chipBtnActive : ""}`}
-                        >
-                          Day {dayItem.numeral} · {dayItem.shortDate} (
-                          {count > 0 ? count : "TBA"})
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Track Tabs */}
-                  <div className={styles.filterRow} role="group" aria-label="Filter by track">
-                    {TRACK_TABS.map((tab) => {
-                      const active = category === tab.id;
-                      const count =
-                        tab.id === "All" ? stats.total : stats.byCategory[tab.id];
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setCategory(tab.id);
-                            if (tab.id !== "Cultural") setCulturalTrack("All");
-                          }}
-                          className={`${styles.trackTab} ${active ? styles.trackTabActive : ""}`}
-                        >
-                          {tab.label}
-                          <span className={styles.pillCount}>{count}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {category === "Cultural" && (
-                    <div
-                      className={styles.filterRow}
-                      role="group"
-                      aria-label="Filter by cultural discipline"
-                    >
-                      <span className={styles.chipLabel}>Discipline</span>
-                      {CULTURAL_DISCIPLINES.map((track) => {
-                        const active = culturalTrack === track;
-                        return (
+                    <div className={styles.controlsRow}>
+                      <div className={styles.searchWrap}>
+                        <label htmlFor="timeline-search" className={styles.srOnly}>
+                          Search trials, venues, or disciplines
+                        </label>
+                        <Search size={16} className={styles.searchIcon} aria-hidden="true" />
+                        <input
+                          id="timeline-search"
+                          type="search"
+                          value={query}
+                          onChange={(e) =>
+                            setQuery(cleanTyping(e.target.value, INPUT_LIMITS.search))
+                          }
+                          maxLength={INPUT_LIMITS.search}
+                          placeholder="Search event or venue"
+                          className={styles.searchInput}
+                        />
+                        {query.length > 0 && (
                           <button
-                            key={track}
                             type="button"
-                            aria-pressed={active}
-                            onClick={() => setCulturalTrack(track)}
-                            className={`${styles.chipBtn} ${active ? styles.chipBtnActive : ""}`}
+                            className={styles.clearSearchBtn}
+                            aria-label="Clear search query"
+                            onClick={() => setQuery("")}
                           >
-                            {track}
+                            <X size={14} aria-hidden="true" />
                           </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+                      </div>
 
-                  {/* Venue Chips */}
-                  <div className={styles.filterRow} role="group" aria-label="Filter by venue">
-                    <span className={styles.chipLabel}>Venue</span>
-                    <button
-                      type="button"
-                      aria-pressed={venue === "All"}
-                      onClick={() => setVenue("All")}
-                      className={`${styles.chipBtn} ${venue === "All" ? styles.chipBtnActive : ""}`}
-                    >
-                      All venues
-                    </button>
-                    {displayedVenues.map((v) => {
-                      const active = venue === v.name;
-                      return (
-                        <button
-                          key={v.name}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setVenue(active ? "All" : v.name)}
-                          className={`${styles.chipBtn} ${active ? styles.chipBtnActive : ""}`}
+                      <div className={styles.selectGroup}>
+                        <label htmlFor="timeline-day-select" className={styles.srOnly}>
+                          Filter by festival day
+                        </label>
+                        <select
+                          id="timeline-day-select"
+                          className={styles.filterSelect}
+                          value={String(selectedDay)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedDay(
+                              val === "all" ? "all" : (Number(val) as 1 | 2 | 3),
+                            );
+                          }}
                         >
-                          {v.name}
+                          <option value="all">All Days ({stats.total})</option>
+                          {festivalDays.map((d) => {
+                            const count = stats.dayCounts[d.day];
+                            return (
+                              <option key={d.day} value={String(d.day)}>
+                                Day {d.numeral} · {d.shortDate} ({count > 0 ? count : "TBA"})
+                              </option>
+                            );
+                          })}
+                        </select>
+
+                        <label htmlFor="timeline-track-select" className={styles.srOnly}>
+                          Filter by track or discipline
+                        </label>
+                        <select
+                          id="timeline-track-select"
+                          className={styles.filterSelect}
+                          value={trackSelectValue}
+                          onChange={(e) => handleTrackSelectChange(e.target.value)}
+                        >
+                          <option value="All">All Tracks ({stats.total})</option>
+                          <option value="Technical">
+                            I · Technical ({stats.byCategory.Technical})
+                          </option>
+                          <option value="Cultural">
+                            II · Cultural ({stats.byCategory.Cultural})
+                          </option>
+                          {CULTURAL_DISCIPLINES.filter((t) => t !== "All").map((disc) => (
+                            <option key={disc} value={`Cultural:${disc}`}>
+                              ↳ Cultural · {disc}
+                            </option>
+                          ))}
+                          <option value="Fun">
+                            III · Arena ({stats.byCategory.Fun})
+                          </option>
+                        </select>
+
+                        <label htmlFor="timeline-venue-select" className={styles.srOnly}>
+                          Filter by venue
+                        </label>
+                        <select
+                          id="timeline-venue-select"
+                          className={styles.filterSelect}
+                          value={venue}
+                          onChange={(e) => setVenue(e.target.value)}
+                        >
+                          <option value="All">All Venues ({venues.length})</option>
+                          {venues.map((v) => (
+                            <option key={v.name} value={v.name}>
+                              {v.name} ({v.count})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className={styles.toolbarGroup}>
+                        <button
+                          type="button"
+                          aria-pressed={savedOnly}
+                          onClick={() => setSavedOnly((prev) => !prev)}
+                          className={`${styles.pillBtn} ${savedOnly ? styles.pillBtnActive : ""}`}
+                        >
+                          <Bookmark size={14} aria-hidden="true" />
+                          Itinerary
+                          <span className={styles.pillCount}>{savedSlugs.length}</span>
                         </button>
-                      );
-                    })}
-                    {venues.length > 6 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllVenues((prev) => !prev)}
-                        className={styles.resetLink}
-                      >
-                        {showAllVenues
-                          ? "Fewer venues"
-                          : `All ${venues.length} venues`}
-                      </button>
-                    )}
-                  </div>
-                </section>
-              </div>
-            )}
+
+                        <button
+                          type="button"
+                          onClick={handleExportItinerary}
+                          disabled={savedEvents.length === 0}
+                          className={styles.pillBtn}
+                        >
+                          <Download size={14} aria-hidden="true" />
+                          .ics
+                        </button>
+
+                        {savedSlugs.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              clearItinerary();
+                              setSavedOnly(false);
+                              setAnnouncement("Cleared your saved itinerary.");
+                            }}
+                            className={styles.resetLink}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              )}
 
             {/* ─── Auto-Scrolling Programme Feed (Non-Ongoing Only, Grouped + Sticky Headers) ─── */}
             <section
@@ -1164,29 +1097,8 @@ export function TimelineExperience() {
                     {announcement ? ` · ${announcement}` : ""}
                   </p>
 
-                  <div className={styles.toolbarGroup}>
-                    <button
-                      type="button"
-                      aria-pressed={autoScroll}
-                      onClick={() => setAutoScroll((v) => !v)}
-                      className={`${styles.pillBtn} ${autoScroll ? styles.pillBtnActive : ""}`}
-                    >
-                      {autoScroll ? <Pause size={14} /> : <Play size={14} />}
-                      {autoScroll ? "Pause auto-scroll" : "Auto-scroll"}
-                    </button>
-
-                    {autoScroll && (
-                      <button
-                        type="button"
-                        onClick={cycleSpeed}
-                        className={styles.pillBtn}
-                        aria-label={`Auto-scroll speed: ${speed}`}
-                      >
-                        Speed: {speed}
-                      </button>
-                    )}
-
-                    {hasActiveFilters && (
+                  {hasActiveFilters && (
+                    <div className={styles.toolbarGroup}>
                       <button
                         type="button"
                         onClick={clearFilters}
@@ -1194,14 +1106,33 @@ export function TimelineExperience() {
                       >
                         Reset filters
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
               <div
                 ref={feedViewportRef}
+                role="region"
+                aria-label="Scrollable event programme feed"
+                tabIndex={0}
+                data-lenis-prevent
                 className={styles.feedViewport}
+                onWheel={() => pauseForUserScroll(2600)}
+                onTouchStart={() => pauseForUserScroll(3000)}
+                onTouchMove={() => pauseForUserScroll(3000)}
+                onPointerDown={() => pauseForUserScroll(2600)}
+                onScroll={(e) => {
+                  const cur = e.currentTarget.scrollTop;
+                  const now = performance.now();
+                  if (Math.abs(cur - lastWrittenScrollTopRef.current) > 1.5) {
+                    exactScrollTopRef.current = cur;
+                    lastWrittenScrollTopRef.current = cur;
+                    if (now > modeSyncUntilRef.current) {
+                      manualPauseUntilRef.current = now + 2600;
+                    }
+                  }
+                }}
                 onMouseEnter={() => {
                   if (!smartBoard) setFeedPausedByPointer(true);
                 }}
