@@ -16,12 +16,19 @@ type Details = { name: string; phone: string };
 const RegistrationContext = createContext<{
   data: RegistrationStatus | null;
   signedOut: boolean;
+  loginNext: string;
   /** Name + phone saved at signup, used so paid events don't ask again. */
   contact: Details;
   register: (slug: string, details?: Details) => Promise<void>;
-}>({ data: null, signedOut: false, contact: { name: "", phone: "" }, register: async () => {} });
+}>({ data: null, signedOut: false, loginNext: "/events", contact: { name: "", phone: "" }, register: async () => {} });
 
-export function EventRegistrationProvider({ children }: { children: ReactNode }) {
+export function EventRegistrationProvider({
+  children,
+  loginNext = "/events",
+}: {
+  children: ReactNode;
+  loginNext?: string;
+}) {
   const { user, loading } = useAuth();
   const userId = user && isEmailConfirmed(user) ? user.id : null;
   const meta = user?.user_metadata;
@@ -31,15 +38,22 @@ export function EventRegistrationProvider({ children }: { children: ReactNode })
   };
 
   return (
-    <RegistrationSession key={userId ?? "visitor"} userId={userId} checkingAccount={loading} defaultContact={defaultContact}>
+    <RegistrationSession
+      key={userId ?? "visitor"}
+      userId={userId}
+      checkingAccount={loading}
+      loginNext={loginNext}
+      defaultContact={defaultContact}
+    >
       {children}
     </RegistrationSession>
   );
 }
 
-function RegistrationSession({ userId, checkingAccount, defaultContact, children }: {
+function RegistrationSession({ userId, checkingAccount, loginNext, defaultContact, children }: {
   userId: string | null;
   checkingAccount: boolean;
+  loginNext: string;
   defaultContact: Details;
   children: ReactNode;
 }) {
@@ -92,12 +106,14 @@ function RegistrationSession({ userId, checkingAccount, defaultContact, children
     setData((current) => current && { ...current, events: { ...current.events, [slug]: result.status } });
   }
 
+  const loginHref = `/login?next=${encodeURIComponent(loginNext)}`;
+
   return (
-    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, contact, register }}>
+    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, loginNext, contact, register }}>
       <div className={styles.registrationNotice}>
         {checkingAccount ? <p role="status">Checking your account…</p> : !userId ? (
           <p>
-            <Link href="/login?next=/events">Sign in</Link> to register. BIT Patna students register free; alumni and
+            <Link href={loginHref}>Sign in</Link> to register. BIT Patna students register free; alumni and
             delegate pass holders get solo events free.
           </p>
         ) : error ? (
@@ -125,7 +141,7 @@ function RegistrationSession({ userId, checkingAccount, defaultContact, children
 const inr = (rupees: number) => `₹${rupees.toLocaleString("en-IN")}`;
 
 export function EventRegistration({ event }: { event: EventData }) {
-  const { data, signedOut, contact, register } = useContext(RegistrationContext);
+  const { data, signedOut, loginNext, contact, register } = useContext(RegistrationContext);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState<Details | null>(null);
@@ -184,7 +200,7 @@ export function EventRegistration({ event }: { event: EventData }) {
         </button>
       )}
       {signedOut && !event.externalRegistrationUrl && (
-        <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
+        <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
           Sign in to register
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>

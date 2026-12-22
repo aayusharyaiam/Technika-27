@@ -12840,3 +12840,14 @@ html[data-theme]
 @media (prefers-reduced-motion: reduce) {
   .hat-shout, .hat-hint { animation: none; }
 }
+
+/* Smart Board / Presentation Mode for /timeline: hide site chrome cleanly. */
+html[data-smartboard="true"] {
+  overflow: hidden;
+}
+
+html[data-smartboard="true"] header.tk-nav,
+html[data-smartboard="true"] footer,
+html[data-smartboard="true"] .tk-scrollbar {
+  display: none !important;
+}

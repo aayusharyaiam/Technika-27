@@ -68,7 +68,7 @@ export const pageSeo = {
   "/timeline": {
     title: "Programme Timeline — Technika '27",
     description:
-      "Explore the 15–17 January 2027 festival programme and available event slots at BIT Patna.",
+      "Explore all 38 Technika '27 competitions, the 15–17 January 2027 three-day programme, campus venues, and personal itinerary builder at BIT Patna.",
     label: "Timeline",
   },
   "/registrations": {

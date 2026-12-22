@@ -21,6 +21,16 @@ export interface EventData {
   teamSizeHint: string;
   date: string;
   time: string;
+  /** Optional structured day assignment (1 = 15 Jan, 2 = 16 Jan, 3 = 17 Jan) for timeline slots. */
+  day?: 1 | 2 | 3;
+  /** Optional 24h start time (e.g. "09:30") when the official schedule is confirmed. */
+  startTime?: string;
+  /** Optional 24h end time (e.g. "13:00") when the official schedule is confirmed. */
+  endTime?: string;
+  /** Optional round/stage note (e.g. "Prelims", "Grand Finale"). */
+  stageNote?: string;
+  /** Optional explicit live flag for Smart Board / pinned ongoing spotlight. */
+  isOngoing?: boolean;
   venue: string;
   expectedParticipants: string;
   highlights: string[];

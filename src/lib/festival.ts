@@ -16,9 +16,36 @@ export const festivalStats = {
 };
 
 export const festivalDays = [
-  { date: "15 January", title: "The Opening", preview: "Inauguration, flagship hackathon and exhibitions." },
-  { date: "16 January", title: "The Arena", preview: "Robotics, coding, esports and performances." },
-  { date: "17 January", title: "The Finale", preview: "Final demos, prize distribution and the closing show." },
+  {
+    day: 1 as const,
+    numeral: "I",
+    date: "15 January",
+    shortDate: "15 Jan",
+    isoDate: "2027-01-15",
+    weekday: "Friday",
+    title: "The Opening",
+    preview: "Inauguration, flagship hackathon and exhibitions.",
+  },
+  {
+    day: 2 as const,
+    numeral: "II",
+    date: "16 January",
+    shortDate: "16 Jan",
+    isoDate: "2027-01-16",
+    weekday: "Saturday",
+    title: "The Arena",
+    preview: "Robotics, coding, esports and performances.",
+  },
+  {
+    day: 3 as const,
+    numeral: "III",
+    date: "17 January",
+    shortDate: "17 Jan",
+    isoDate: "2027-01-17",
+    weekday: "Sunday",
+    title: "The Finale",
+    preview: "Final demos, prize distribution and the closing show.",
+  },
 ];
 
 export type NavigationItem = {
