@@ -1,25 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Flame } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
 import { getSupabase } from "@/lib/supabase/client";
-import { getRegistrationStatus, registerForEvent, type RegistrationStatus } from "@/lib/event-registration";
+import { getRegistrationStatus, registerForEvent, type Entry, type Registration, type RegistrationStatus } from "@/lib/event-registration";
 import type { EventData } from "@/lib/events-data";
-import { INPUT_LIMITS, isValidName, isValidPhone, normalizePhone } from "@/lib/input-safety";
+import { isValidName, isValidPhone, normalizePhone } from "@/lib/input-safety";
+import { RegistrationForm, type Contact } from "./registration-form";
 import styles from "./events-experience.module.css";
-
-type Details = { name: string; phone: string };
 
 const RegistrationContext = createContext<{
   data: RegistrationStatus | null;
   signedOut: boolean;
-  /** Name + phone saved at signup, used so paid events don't ask again. */
-  contact: Details;
-  register: (slug: string, details?: Details) => Promise<void>;
-}>({ data: null, signedOut: false, contact: { name: "", phone: "" }, register: async () => {} });
+  email: string;
+  /** Saved at signup, used so solo events don't ask again. */
+  contact: Contact;
+  register: (slug: string, details?: Registration) => Promise<void>;
+}>({ data: null, signedOut: false, email: "", contact: { name: "", phone: "", college: "" }, register: async () => {} });
 
 export function EventRegistrationProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -28,39 +28,42 @@ export function EventRegistrationProvider({ children }: { children: ReactNode })
   const defaultContact = {
     name: String(meta?.full_name || meta?.display_name || meta?.name || ""),
     phone: String(meta?.phone || ""),
+    college: String(meta?.college || ""),
   };
 
   return (
-    <RegistrationSession key={userId ?? "visitor"} userId={userId} checkingAccount={loading} defaultContact={defaultContact}>
+    <RegistrationSession key={userId ?? "visitor"} userId={userId} email={user?.email ?? ""} checkingAccount={loading} defaultContact={defaultContact}>
       {children}
     </RegistrationSession>
   );
 }
 
-function RegistrationSession({ userId, checkingAccount, defaultContact, children }: {
+function RegistrationSession({ userId, email, checkingAccount, defaultContact, children }: {
   userId: string | null;
+  email: string;
   checkingAccount: boolean;
-  defaultContact: Details;
+  defaultContact: Contact;
   children: ReactNode;
 }) {
   const [data, setData] = useState<RegistrationStatus | null>(null);
-  const [profile, setProfile] = useState<Partial<Details>>({});
+  const [profile, setProfile] = useState<Partial<Contact>>({});
   const contact = {
     name: profile.name?.trim() || defaultContact.name,
     phone: profile.phone?.trim() || defaultContact.phone,
+    college: profile.college?.trim() || defaultContact.college,
   };
 
-  // The profiles row (filled at signup) is the source of truth for name + phone.
+  // The profiles row (filled at signup) is the source of truth for these.
   useEffect(() => {
     if (!userId) return;
     let active = true;
     void getSupabase()
       ?.from("profiles")
-      .select("full_name, phone")
+      .select("full_name, phone, college")
       .eq("id", userId)
       .maybeSingle()
       .then(({ data: row }) => {
-        if (active && row) setProfile({ name: row.full_name ?? "", phone: row.phone ?? "" });
+        if (active && row) setProfile({ name: row.full_name ?? "", phone: row.phone ?? "", college: row.college ?? "" });
       });
     return () => {
       active = false;
@@ -82,7 +85,7 @@ function RegistrationSession({ userId, checkingAccount, defaultContact, children
     return () => controller.abort();
   }, [userId, attempt]);
 
-  async function register(slug: string, details?: Details) {
+  async function register(slug: string, details?: Registration) {
     if (!userId) return;
     const result = await registerForEvent(userId, slug, details);
     if (result.status === "pending_payment") {
@@ -93,7 +96,7 @@ function RegistrationSession({ userId, checkingAccount, defaultContact, children
   }
 
   return (
-    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, contact, register }}>
+    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, email, contact, register }}>
       <div className={styles.registrationNotice}>
         {checkingAccount ? <p role="status">Checking your account…</p> : !userId ? (
           <p>
@@ -125,101 +128,86 @@ function RegistrationSession({ userId, checkingAccount, defaultContact, children
 const inr = (rupees: number) => `₹${rupees.toLocaleString("en-IN")}`;
 
 export function EventRegistration({ event }: { event: EventData }) {
-  const { data, signedOut, contact, register } = useContext(RegistrationContext);
+  const { data, signedOut, email, contact, register } = useContext(RegistrationContext);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState<Details | null>(null);
+  const [form, setForm] = useState<{ entry?: Entry } | null>(null);
 
   const status = data?.events[event.slug];
   // Older backends send only `eligible` (free for everyone eligible).
   const fee = data?.fees ? data.fees[event.slug] : data?.eligible ? 0 : undefined;
+  const teamFee = data?.teamFees?.[event.slug];
+  const size = data?.teams?.[event.slug];
+  const feeOf = (entry?: Entry) => (entry === "team" ? teamFee : fee);
   const confirmed = status === "confirmed";
   const awaitingPayment = status === "pending_payment";
 
-  async function submit(details?: Details) {
+  async function submit(details?: Registration) {
     setPending(true);
     setError("");
     try {
       await register(event.slug, details);
+      setForm(null);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not register. Please try again.");
       // Saved details were rejected: let the user fix them.
-      if (details) setForm((open) => open ?? details);
+      if (details) setForm((open) => open ?? { entry: details.entry });
     } finally {
       setPending(false);
     }
   }
 
-  function submitForm(e: FormEvent) {
-    e.preventDefault();
-    if (!form) return;
-    const details = { name: form.name.trim(), phone: normalizePhone(form.phone) };
-    if (!isValidName(details.name)) return setError("Please enter your full name.");
-    if (!isValidPhone(details.phone)) return setError("Please enter a valid phone number.");
-    void submit(details);
+  // Pending payment: resume it. Solo: use the details saved at signup, only ask
+  // when something is missing. Teams (or a solo/team choice): always the form.
+  function onRegister(entry?: Entry) {
+    if (awaitingPayment && !entry) return void submit();
+    const saved = { name: contact.name.trim(), phone: normalizePhone(contact.phone), college: contact.college.trim() };
+    const solo = entry === "solo" || !size;
+    if (solo && isValidName(saved.name) && isValidPhone(saved.phone) && saved.college.length > 1) {
+      return void submit({ entry: "solo", ...saved });
+    }
+    setError("");
+    setForm({ entry });
   }
-
-  // Free: one click. Pending payment: resume it. Paid: use the signup name +
-  // phone; only ask when they are missing or invalid.
-  function onRegister() {
-    if (fee === 0 || awaitingPayment) return void submit();
-    const saved = { name: contact.name.trim(), phone: normalizePhone(contact.phone) };
-    if (isValidName(saved.name) && isValidPhone(saved.phone)) return void submit(saved);
-    setForm({ name: contact.name, phone: contact.phone });
+  const price = (amount: number) => (amount === 0 ? "Free" : inr(amount));
+  const options: { entry?: Entry; label: string }[] = [];
+  if (awaitingPayment && (fee !== undefined || teamFee !== undefined)) options.push({ label: "Complete payment" });
+  if (teamFee !== undefined) {
+    // Separate solo and team fees. Also shown while unpaid, to switch.
+    if (fee !== undefined) options.push({ entry: "solo", label: `Solo · ${price(fee)}` });
+    options.push({ entry: "team", label: `Team · ${price(teamFee)}` });
+  } else if (fee !== undefined && !awaitingPayment) {
+    options.push({ label: fee === 0 ? "Register free" : `Register · ${inr(fee)}` });
   }
-  const label = pending
-    ? "Please wait…"
-    : awaitingPayment
-      ? "Complete payment"
-      : fee === 0
-        ? "Register free"
-        : `Register · ${inr(fee ?? 0)}`;
 
   return (
     <div className={styles.registrationActions}>
-      {confirmed ? <span role="status">Registered</span> : fee !== undefined && !form && (
-        <button type="button" className={styles.registerLink} disabled={pending} onClick={onRegister} aria-label={`${label}: ${event.name}`}>
-          {label}
+      {confirmed ? <span role="status">Registered</span> : options.map(({ entry, label }) => (
+        <button key={label} type="button" className={styles.registerLink} disabled={pending} onClick={() => onRegister(entry)} aria-label={`${label}: ${event.name}`}>
+          {pending ? "Please wait…" : label}
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </button>
-      )}
+      ))}
       {signedOut && !event.externalRegistrationUrl && (
         <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
           Sign in to register
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>
       )}
-      {data && !confirmed && fee === undefined && !event.externalRegistrationUrl && <span>Registration opening soon</span>}
+      {data && !confirmed && options.length === 0 && !event.externalRegistrationUrl && <span>Registration opening soon</span>}
       {form && !confirmed && (
-        <form className={styles.payForm} onSubmit={submitForm}>
-          <input
-            aria-label="Your name"
-            placeholder="Your name"
-            autoComplete="name"
-            maxLength={INPUT_LIMITS.name}
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-          <input
-            aria-label="Phone number"
-            placeholder="Phone number"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            maxLength={INPUT_LIMITS.phone}
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            required
-          />
-          <button type="submit" className={styles.registerLink} disabled={pending}>
-            {pending ? "Please wait…" : `Pay ${inr(fee ?? 0)}`}
-            <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
-          </button>
-          <button type="button" onClick={() => { setForm(null); setError(""); }} disabled={pending}>
-            Cancel
-          </button>
-        </form>
+        <RegistrationForm
+          eventName={event.name}
+          email={email}
+          contact={contact}
+          size={size}
+          entry={form.entry}
+          submitLabel={feeOf(form.entry) ? `Pay ${inr(feeOf(form.entry) ?? 0)}` : "Register free"}
+          pending={pending}
+          error={error}
+          onSubmit={(details) => void submit(details)}
+          onClose={() => { setForm(null); setError(""); }}
+        />
       )}
       {event.externalRegistrationUrl && (
         <a href={event.externalRegistrationUrl} target="_blank" rel="noopener noreferrer" className={styles.registerLink}>
@@ -227,7 +215,7 @@ export function EventRegistration({ event }: { event: EventData }) {
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </a>
       )}
-      {error && !confirmed && <p role="alert">{error}</p>}
+      {error && !form && !confirmed && <p role="alert">{error}</p>}
     </div>
   );
 }
