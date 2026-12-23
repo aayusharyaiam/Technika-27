@@ -248,7 +248,7 @@ export function ScrollBar() {
       <div
         aria-hidden="true"
         style={{ "--tk-accent": accent } as CSSProperties}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:justify-end lg:px-8 lg:pb-6"
+        className="tk-scrollbar pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:justify-end lg:px-8 lg:pb-6"
       >
         <AnimatePresence>
           {visible && (

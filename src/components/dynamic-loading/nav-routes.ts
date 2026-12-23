@@ -27,6 +27,11 @@ export const NAV_ROUTES: NavRoute[] = [
         description: "Competitions and shows",
       },
       {
+        label: "Event timeline",
+        href: "/timeline",
+        description: "3-day programme & itinerary",
+      },
+      {
         label: "Delegate pass",
         href: "/delegate",
         description: "Solo or group, solo events free",

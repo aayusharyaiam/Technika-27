@@ -15,13 +15,27 @@ import styles from "./events-experience.module.css";
 const RegistrationContext = createContext<{
   data: RegistrationStatus | null;
   signedOut: boolean;
+  loginNext: string;
   email: string;
   /** Saved at signup, used so solo events don't ask again. */
   contact: Contact;
   register: (slug: string, details?: Registration) => Promise<void>;
-}>({ data: null, signedOut: false, email: "", contact: { name: "", phone: "", college: "" }, register: async () => {} });
+}>({
+  data: null,
+  signedOut: false,
+  loginNext: "/events",
+  email: "",
+  contact: { name: "", phone: "", college: "" },
+  register: async () => {},
+});
 
-export function EventRegistrationProvider({ children }: { children: ReactNode }) {
+export function EventRegistrationProvider({
+  children,
+  loginNext = "/events",
+}: {
+  children: ReactNode;
+  loginNext?: string;
+}) {
   const { user, loading } = useAuth();
   const userId = user && isEmailConfirmed(user) ? user.id : null;
   const meta = user?.user_metadata;
@@ -32,16 +46,31 @@ export function EventRegistrationProvider({ children }: { children: ReactNode })
   };
 
   return (
-    <RegistrationSession key={userId ?? "visitor"} userId={userId} email={user?.email ?? ""} checkingAccount={loading} defaultContact={defaultContact}>
+    <RegistrationSession
+      key={userId ?? "visitor"}
+      userId={userId}
+      email={user?.email ?? ""}
+      checkingAccount={loading}
+      loginNext={loginNext}
+      defaultContact={defaultContact}
+    >
       {children}
     </RegistrationSession>
   );
 }
 
-function RegistrationSession({ userId, email, checkingAccount, defaultContact, children }: {
+function RegistrationSession({
+  userId,
+  email,
+  checkingAccount,
+  loginNext,
+  defaultContact,
+  children,
+}: {
   userId: string | null;
   email: string;
   checkingAccount: boolean;
+  loginNext: string;
   defaultContact: Contact;
   children: ReactNode;
 }) {
@@ -95,12 +124,23 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
     setData((current) => current && { ...current, events: { ...current.events, [slug]: result.status } });
   }
 
+  const loginHref = `/login?next=${encodeURIComponent(loginNext)}`;
+
   return (
-    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, email, contact, register }}>
+    <RegistrationContext.Provider
+      value={{
+        data,
+        signedOut: !checkingAccount && !userId,
+        loginNext,
+        email,
+        contact,
+        register,
+      }}
+    >
       <div className={styles.registrationNotice}>
         {checkingAccount ? <p role="status">Checking your account…</p> : !userId ? (
           <p>
-            <Link href="/login?next=/events">Sign in</Link> to register. BIT Patna students register free; alumni and
+            <Link href={loginHref}>Sign in</Link> to register. BIT Patna students register free; alumni and
             delegate pass holders get solo events free.
           </p>
         ) : error ? (
@@ -128,7 +168,8 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
 const inr = (rupees: number) => `₹${rupees.toLocaleString("en-IN")}`;
 
 export function EventRegistration({ event }: { event: EventData }) {
-  const { data, signedOut, email, contact, register } = useContext(RegistrationContext);
+  const { data, signedOut, loginNext, email, contact, register } =
+    useContext(RegistrationContext);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState<{ entry?: Entry } | null>(null);
@@ -189,7 +230,7 @@ export function EventRegistration({ event }: { event: EventData }) {
         </button>
       ))}
       {signedOut && !event.externalRegistrationUrl && (
-        <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
+        <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
           Sign in to register
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>
