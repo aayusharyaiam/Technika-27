@@ -48,7 +48,7 @@ import type { Chapter } from "./zipper-scene";
 /* -------------------------------------------------------------------------- */
 
 /** Flip to `true` to open checkout. Until then visitors can only fill a cart. */
-const SALES_OPEN = false;
+const SALES_OPEN = true;
 
 interface CheckoutItem {
   productId: typeof PRODUCT.id;
