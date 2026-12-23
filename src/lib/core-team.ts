@@ -371,6 +371,15 @@ export const publicityTeam: CoreMember[] = [
     gradient: "linear-gradient(145deg, #673AB7, #FF4081)",
     url: "https://www.instagram.com/_rupali.sharmaa_/",
   },
+  {
+    image: "https://i.ibb.co/BHG9ccdt/Arsalan-Naeem.jpg",
+    title: "Arsalan Naeem",
+    subtitle: "CO-HEAD",
+    handle: "@arx_slan",
+    borderColor: "#673AB7",
+    gradient: "linear-gradient(145deg, #673AB7, #FF4081)",
+    url: "https://www.instagram.com/arx_slan?lqvp=b3NsbmJibWVxcXZw",
+  },
   // {
   //   image: "https://i.ibb.co/B5pXpSsH/Sakshi-Arya.jpg",
   //   title: "Sakshi",

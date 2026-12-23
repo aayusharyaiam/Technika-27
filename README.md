@@ -30,7 +30,7 @@ For a production preview, run `npm run build` followed by `npm start`.
 | `/register`, `/login`, `/reset-password` | Account creation, sign-in, and password recovery |
 | `/dashboard`, `/common-room` | Verified member dashboard and 3D common room |
 
-Verified BIT Patna student accounts and users with a confirmed alumni or delegate pass can register free from `/events`. BIT Patna students receive their festival passes offline through the college. The backend checks the verified roll-number email or confirmed pass before each signup. Confirmed events appear in the Dashboard and Common Room profile. The hackathon also links to Unstop.
+Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free; other events show their fee. BIT Patna students receive their festival passes offline through the college. The backend checks eligibility before each signup. Team registrations collect details for the leader and members; paid registrations redirect to payment. Confirmed events appear in the Dashboard and Common Room profile. The hackathon also links to Unstop.
 
 The Events page loads eligibility and registered events together once per signed-in session on that page. Cards and event briefs share the result. Signup checks eligibility and saves the event in one database request, then the page updates the event in place.
 
@@ -50,6 +50,10 @@ For rollout, apply backend migrations `007_event_registrations.sql` and `008_opt
 The site displays **8–10 January 2027** and **BIT Patna, Bihar**. Update the shared festival information in [`src/lib/festival.ts`](src/lib/festival.ts) when dates or venue details change. Event listings live in [`src/lib/events-data.ts`](src/lib/events-data.ts), and committee and developer information lives in [`src/lib/core-team.ts`](src/lib/core-team.ts) and [`src/lib/developers.ts`](src/lib/developers.ts).
 
 The castle sequence uses separate desktop and mobile frame sources. Configure `NEXT_PUBLIC_CDN_BASE` or `NEXT_PUBLIC_CDN_BASE_MOBILE` to override the defaults in [`src/lib/config.ts`](src/lib/config.ts).
+
+## Merchandise
+
+The merchandise page features the Technika Zipper for **₹999**, with a size chart in inches for sizes S through 3XL. Visitors can add sizes and quantities to a cart saved on the device. Checkout is currently closed; signed-in users can view their orders.
 
 ## Delegate portal and accommodation
 

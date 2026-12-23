@@ -108,9 +108,9 @@ export const pageSeo = {
     label: "Alumni",
   },
   "/merchandise": {
-    title: "Quartermaster's Trunk — Technika '27 Merchandise | BIT Patna",
+    title: "Technika Zipper — Official Technika '27 Merch | BIT Patna",
     description:
-      "Order official Technika '27 and BIT Mesra merchandise — jackets, t-shirts, and combo bundles from the Technika '27 Provisioners.",
+      "The official Technika '27 zipper: Technika crest on the chest, BIT Mesra campus print on the back, in sizes S to 3XL.",
     label: "Merchandise",
   },
   "/contact": {
