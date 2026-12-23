@@ -624,15 +624,6 @@ export const hospitalityTeam: CoreMember[] = [
     gradient: "linear-gradient(145deg, #3498DB, #E74C3C)",
     url: "https://www.instagram.com/shubhankar_jha_18/",
   },
-  // {
-  //   image: "https://i.ibb.co/3YvvGycB/Ashish-Pandit.jpg",
-  //   title: "Ashish Pandit",
-  //   subtitle: "CO-HEAD",
-  //   handle: "@panditashish264",
-  //   borderColor: "#F1C40F",
-  //   gradient: "linear-gradient(145deg, #F1C40F, #2ECC71)",
-  //   url: "https://www.instagram.com/panditashish264/",
-  // },
   {
     image: "https://i.ibb.co/whMZ2xGb/Yash-Kumar-Sinha.webp",
     title: "Yash Kumar Sinha",
@@ -641,6 +632,15 @@ export const hospitalityTeam: CoreMember[] = [
     borderColor: "#F1C40F",
     gradient: "linear-gradient(145deg, #F1C40F, #2ECC71)",
     url: "https://www.instagram.com/yashsinha440?avpt=MXZzZ2RjYWlvMHZzNA==",
+  },
+  {
+    image: "https://i.ibb.co/r2qkS9W3/Kishan-Singh.jpg",
+    title: "Kishan Kumar Singh",
+    subtitle: "CO-HEAD",
+    handle: "@_l_kishan_singh_l_",
+    borderColor: "#F1C40F",
+    gradient: "linear-gradient(145deg, #F1C40F, #2ECC71)",
+    url: "https://www.instagram.com/_l_kishan_singh_l_/",
   },
 ];
 
