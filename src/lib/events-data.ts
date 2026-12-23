@@ -5,7 +5,10 @@ export type CulturalTrack =
   | "Music"
   | "Drama"
   | "Literary"
-  | "Fashion";
+  | "Fashion"
+  | "Art";
+
+export type FunTrack = "Arena" | "Esports";
 
 export type EntryMode = "Solo" | "Duo" | "Team" | "Solo / Team";
 
@@ -15,7 +18,7 @@ export interface EventData {
   name: string;
   description: string;
   category: EventCategory;
-  subCategory?: CulturalTrack | "Esports" | "Arena";
+  subCategory?: CulturalTrack | FunTrack;
   taskLabel: "Task I · Technical" | "Task II · Cultural" | "Task III · Arena";
   entryMode: EntryMode;
   teamSizeHint: string;
@@ -27,6 +30,8 @@ export interface EventData {
   /** Kept for backwards compatibility across legacy imports. */
   status: string;
   requirements: string;
+  /** Only BIT Patna students may register. */
+  bitOnly?: true;
   /** Published registration destination on an external platform. */
   externalRegistrationUrl?: string;
 }
@@ -261,7 +266,7 @@ export const events: EventData[] = [
     slug: "brain-brawl",
     name: "Brain Brawl",
     description:
-      "A rapid-fire battle of wits testing logic, general knowledge, technology trivia, and sharp deduction under buzzer pressure.",
+      "A rapid-fire battle of wits testing logic, general knowledge, technology trivia, and sharp deduction, starting with an online assessment (OA) round.",
     category: "Technical",
     taskLabel: "Task I · Technical",
     entryMode: "Team",
@@ -271,6 +276,7 @@ export const events: EventData[] = [
     venue: "Language Lab",
     expectedParticipants: "50 Participants",
     highlights: [
+      "Online assessment (OA) round",
       "Multi-round visual, audio, and rapid-fire quiz stages",
       "Live scoreboard tracking across elimination heats",
       "Rewards lateral thinking and split-second recall",
@@ -345,7 +351,7 @@ export const events: EventData[] = [
     requirements: "Standard lab desktop session at CC-2",
   },
 
-  // ───────────────────────── TASK II · CULTURAL (12) ─────────────────────────
+  // ───────────────────────── TASK II · CULTURAL (13) ─────────────────────────
   {
     id: 15,
     slug: "solo-saga",
@@ -486,29 +492,6 @@ export const events: EventData[] = [
   },
   {
     id: 21,
-    slug: "hulchul",
-    name: "Hulchul (Nukkad Natak)",
-    description:
-      "Raw, high-energy street theatre performed in the round with acoustic dholak rhythms, sharp satire, and thunderous voices.",
-    category: "Cultural",
-    subCategory: "Drama",
-    taskLabel: "Task II · Cultural",
-    entryMode: "Team",
-    teamSizeHint: "Street Troupe (10–25)",
-    date: "TBD",
-    time: "TBD",
-    venue: "Faculty Parking Area",
-    expectedParticipants: "5 Teams",
-    highlights: [
-      "Open-air circular performance arena for unplugged impact",
-      "Live acoustic instruments permitted (no powered PA gear)",
-      "Evaluated on social theme, voice throw, and crowd engagement",
-    ],
-    status: "Planning",
-    requirements: "Unplugged props/instruments only, team verification",
-  },
-  {
-    id: 22,
     slug: "poetry",
     name: "Poetry",
     description:
@@ -531,7 +514,7 @@ export const events: EventData[] = [
     requirements: "Original piece ready for live recitation",
   },
   {
-    id: 23,
+    id: 22,
     slug: "kavi-sammelan",
     name: "Kavi Sammelan",
     description:
@@ -554,7 +537,7 @@ export const events: EventData[] = [
     requirements: "Original verses, participant ID confirmation",
   },
   {
-    id: 24,
+    id: 23,
     slug: "youth-parliament",
     name: "Youth Parliament",
     description:
@@ -577,7 +560,7 @@ export const events: EventData[] = [
     requirements: "Delegate portfolio brief & formal attire",
   },
   {
-    id: 25,
+    id: 24,
     slug: "fashion-insta",
     name: "Fashion Insta",
     description:
@@ -599,37 +582,77 @@ export const events: EventData[] = [
     status: "Planning",
     requirements: "Theme concept brief & runway music track",
   },
-
-  // ───────────────────────── TASK III · FUN & ARENA (9) ─────────────────────────
   {
-    id: 26,
-    slug: "storytelling",
-    name: "Storytelling",
+    id: 25,
+    slug: "wall-painting",
+    name: "Wall Painting",
     description:
-      "Gather under open evening skies as voices spin gripping tales—folklore, fiction, personal journeys, or vivid imagination.",
-    category: "Fun",
-    subCategory: "Arena",
-    taskLabel: "Task III · Arena",
-    entryMode: "Solo",
-    teamSizeHint: "Solo Storyteller",
+      "Turn a bare wall into a work of art in Technika's wall painting event.",
+    category: "Cultural",
+    subCategory: "Art",
+    taskLabel: "Task II · Cultural",
+    entryMode: "Solo / Team",
+    teamSizeHint: "To be announced",
     date: "TBD",
     time: "TBD",
-    venue: "Lawn Tennis Court",
-    expectedParticipants: "10+ Tellers",
+    venue: "Venue to be announced",
+    expectedParticipants: "To be announced",
     highlights: [
-      "Intimate outdoor stage under the evening canopy",
-      "Pure spoken narrative without theatrical over-reliance",
-      "Scored on pacing, emotional arc, and imagery",
+      "Large-scale painting on a wall",
     ],
     status: "Planning",
-    requirements: "Prepared or prompt-based narrative check-in",
+    requirements: "Rules and materials to be announced",
+  },
+  {
+    id: 26,
+    slug: "pencil-sketching",
+    name: "Pencil Sketching",
+    description:
+      "Bring an idea to life in graphite with line, shade, and detail.",
+    category: "Cultural",
+    subCategory: "Art",
+    taskLabel: "Task II · Cultural",
+    entryMode: "Solo",
+    teamSizeHint: "To be announced",
+    date: "TBD",
+    time: "TBD",
+    venue: "Venue to be announced",
+    expectedParticipants: "To be announced",
+    highlights: [
+      "Hand-drawn pencil artwork",
+    ],
+    status: "Planning",
+    requirements: "Rules and materials to be announced",
   },
   {
     id: 27,
+    slug: "art-attack",
+    name: "Art Attack",
+    description:
+      "A creative art event for makers who like to experiment with ideas and materials.",
+    category: "Cultural",
+    subCategory: "Art",
+    taskLabel: "Task II · Cultural",
+    entryMode: "Solo / Team",
+    teamSizeHint: "To be announced",
+    date: "TBD",
+    time: "TBD",
+    venue: "Venue to be announced",
+    expectedParticipants: "To be announced",
+    highlights: [
+      "Hands-on creative art",
+    ],
+    status: "Planning",
+    requirements: "Rules and materials to be announced",
+  },
+
+  // ───────────────────────── TASK III · FUN & ARENA (7) ─────────────────────────
+  {
+    id: 28,
     slug: "campus-quest",
     name: "Campus Quest",
     description:
-      "A fun, high-energy QR-driven campus quest featuring riddles, hidden locations, and exciting challenges across BIT Patna.",
+      "A fun, high-energy QR-driven campus quest featuring riddles, hidden locations, and exciting challenges across BIT Patna. Open to BIT Patna students only.",
     category: "Fun",
     subCategory: "Arena",
     taskLabel: "Task III · Arena",
@@ -638,17 +661,18 @@ export const events: EventData[] = [
     date: "TBD",
     time: "TBD",
     venue: "BIT Campus",
-    expectedParticipants: "100 Participants",
+    expectedParticipants: "100 BIT Patna students",
     highlights: [
       "Multi-stage QR trail mapped across iconic campus spots",
       "Live digital checkpoint verification and leaderboard",
       "Requires stamina, observation, and fast problem solving",
     ],
     status: "Planning",
-    requirements: "Charged smartphone with mobile data & QR scanner",
+    bitOnly: true,
+    requirements: "BIT Patna students only. Charged smartphone with mobile data & QR scanner",
   },
   {
-    id: 28,
+    id: 29,
     slug: "speed-cubing",
     name: "Speed Cubing",
     description:
@@ -669,29 +693,6 @@ export const events: EventData[] = [
     ],
     status: "Planning",
     requirements: "Competition cube & check-in at Open Arena",
-  },
-  {
-    id: 29,
-    slug: "paint-ball",
-    name: "Paint Ball",
-    description:
-      "Adrenaline-soaked tactical skirmishes behind inflatable bunkers with markers, face shields, and squad coordination.",
-    category: "Fun",
-    subCategory: "Arena",
-    taskLabel: "Task III · Arena",
-    entryMode: "Team",
-    teamSizeHint: "Squad Entry",
-    date: "TBD",
-    time: "TBD",
-    venue: "Faculty Parking Area",
-    expectedParticipants: "Squad Matches",
-    highlights: [
-      "Enclosed tactical field with netted spectator barrier",
-      "Markers, CO2 supply, full-face masks & protective gear provided",
-      "Field marshals enforce safety & fast knockout rounds",
-    ],
-    status: "Planning",
-    requirements: "Mandatory safety briefing & protective gear check",
   },
   {
     id: 30,

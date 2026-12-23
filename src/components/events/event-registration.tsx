@@ -171,6 +171,8 @@ export function EventRegistration({ event }: { event: EventData }) {
   }
   const price = (amount: number) => (amount === 0 ? "Free" : inr(amount));
   const options: { entry?: Entry; label: string }[] = [];
+  // Older backends send only `eligible`, which is true for BIT Patna students.
+  const bitBlocked = event.bitOnly && data && (data.access !== undefined ? data.access !== "all" : !data.eligible);
   if (awaitingPayment && (fee !== undefined || teamFee !== undefined)) options.push({ label: "Complete payment" });
   if (teamFee !== undefined) {
     // Separate solo and team fees. Also shown while unpaid, to switch.
@@ -182,7 +184,7 @@ export function EventRegistration({ event }: { event: EventData }) {
 
   return (
     <div className={styles.registrationActions}>
-      {confirmed ? <span role="status">Registered</span> : options.map(({ entry, label }) => (
+      {confirmed ? <span role="status">Registered</span> : !bitBlocked && options.map(({ entry, label }) => (
         <button key={label} type="button" className={styles.registerLink} disabled={pending} onClick={() => onRegister(entry)} aria-label={`${label}: ${event.name}`}>
           {pending ? "Please wait…" : label}
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
@@ -194,7 +196,8 @@ export function EventRegistration({ event }: { event: EventData }) {
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>
       )}
-      {data && !confirmed && options.length === 0 && !event.externalRegistrationUrl && <span>Registration opening soon</span>}
+      {bitBlocked && !confirmed && <span>BIT Patna students only</span>}
+      {data && !confirmed && !bitBlocked && options.length === 0 && !event.externalRegistrationUrl && <span>Registration opening soon</span>}
       {form && !confirmed && (
         <RegistrationForm
           eventName={event.name}
