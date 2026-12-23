@@ -50,7 +50,7 @@ export const pageSeo = {
   "/events": {
     title: "Triwizard Event Registry — Technika '27",
     description:
-      "Explore 38 official Technika '27 competitions across Technical, Cultural, and Fun & Esports arenas at BIT Patna.",
+      "Explore 34 official Technika '27 competitions across Technical, Cultural, and Fun & Esports arenas at BIT Patna.",
     label: "Events",
   },
   "/core": {

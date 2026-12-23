@@ -129,7 +129,6 @@ export const maraudersMapEvents: FestivalEvent[] = [
   // Technical — proposed
   { id: "ai-mystery-room", name: "AI Mystery Room", category: "technical", status: "proposed", description: "AI-powered mystery experience involving clues and checkpoints.", venueId: "wizarding-labs" },
   { id: "hack-sprint", name: "Hack Sprint", category: "technical", status: "proposed", description: "Short-format build challenge.", venueId: "wizarding-labs" },
-  { id: "campus-quest", name: "Campus Quest", category: "technical", status: "proposed", description: "QR-based campus challenge.", venueId: "wizarding-labs" },
   { id: "startup-live-pitch", name: "Startup Live Pitch", category: "technical", status: "proposed", description: "Rapid startup pitching and cross-questioning.", venueId: "wizarding-labs" },
 
   // Fun & E-sports — established
@@ -138,6 +137,7 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "legacy-of-valor", name: "Legacy of Valor", category: "fun", status: "established", description: "Team-based competitive gaming.", venueId: "forbidden-grounds" },
   { id: "e-gaming", name: "E-Gaming", category: "fun", status: "established", description: "Multi-title LAN gaming clash.", venueId: "forbidden-grounds" },
   { id: "creator-war", name: "Creator War", category: "fun", status: "established", description: "Short-form content competition around a common theme.", venueId: "forbidden-grounds" },
+  { id: "campus-quest", name: "Campus Quest", category: "fun", status: "established", description: "QR-based campus challenge for BIT Patna students only.", venueId: "forbidden-grounds" },
   // Fun & E-sports — proposed
   { id: "night-market", name: "Night Market", category: "fun", status: "proposed", description: "Student stalls, mini-games, and club showcases.", venueId: "forbidden-grounds" },
 
@@ -146,11 +146,11 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "solo-saga", name: "Solo Saga", category: "cultural", status: "established", description: "Solo dance performance.", venueId: "great-hall-of-arts" },
   { id: "fusion-fiesta", name: "Fusion Fiesta", category: "cultural", status: "established", description: "Group singing and multiple musical styles.", venueId: "great-hall-of-arts" },
   { id: "ekanki", name: "Ekanki", category: "cultural", status: "established", description: "Theatre and storytelling.", venueId: "great-hall-of-arts" },
-  { id: "hulchul", name: "Hulchul", category: "cultural", status: "established", description: "Nukkad/street performance.", venueId: "great-hall-of-arts" },
   { id: "fashion-insta", name: "Fashion Insta", category: "cultural", status: "established", description: "Fashion and stage-presentation showcase.", venueId: "great-hall-of-arts" },
   { id: "literary", name: "Literary", category: "cultural", status: "established", description: "Literary event focused on language, expression, and ideas.", venueId: "great-hall-of-arts" },
-  // Cultural — proposed
-  { id: "storytelling", name: "Storytelling", category: "cultural", status: "proposed", description: "Outdoor evening narratives and folklore.", venueId: "great-hall-of-arts" },
+  { id: "wall-painting", name: "Wall Painting", category: "cultural", status: "established", description: "Wall painting event.", venueId: "great-hall-of-arts" },
+  { id: "pencil-sketching", name: "Pencil Sketching", category: "cultural", status: "established", description: "Pencil sketching event.", venueId: "great-hall-of-arts" },
+  { id: "art-attack", name: "Art Attack", category: "cultural", status: "established", description: "Creative art event.", venueId: "great-hall-of-arts" },
 ];
 
 export function getMapVenue(venueId: string) {

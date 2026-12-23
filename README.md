@@ -25,10 +25,12 @@ For a production preview, run `npm run build` followed by `npm start`.
 | `/technical`, `/cultural`, `/esports` | Event track pages |
 | `/delegate`, `/delegate-registration`, `/delegate-group-registration`, `/accommodation` | Visiting delegation and accommodation information |
 | `/core`, `/devs` | Core committee and developers |
-| `/alumni`, `/merchandise`, `/marauders-map` | Alumni registry, merchandise preview, and festival map |
+| `/alumni`, `/merchandise`, `/marauders-map` | Alumni registry, merchandise, and festival map |
 | `/contact`, `/privacy-policy`, `/terms-conditions` | Contact form and public policies |
 | `/register`, `/login`, `/reset-password` | Account creation, sign-in, and password recovery |
 | `/dashboard`, `/common-room` | Verified member dashboard and 3D common room |
+
+The Events page lists 34 competitions across Technical, Cultural, and Fun & Esports categories. Cultural events include an Art discipline, and Fun events can be filtered by Esports or Arena. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
 
 Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free; other events show their fee. BIT Patna students receive their festival passes offline through the college. The backend checks eligibility before each signup. Team registrations collect details for the leader and members; paid registrations redirect to payment. Confirmed events appear in the Dashboard and Common Room profile. The hackathon also links to Unstop.
 
@@ -53,7 +55,7 @@ The castle sequence uses separate desktop and mobile frame sources. Configure `N
 
 ## Merchandise
 
-The merchandise page features the Technika Zipper for **₹999**, with a size chart in inches for sizes S through 3XL. Visitors can add sizes and quantities to a cart saved on the device. Checkout is currently closed; signed-in users can view their orders.
+The merchandise page features the Technika Zipper for **₹999**, with a size chart in inches for sizes S through 3XL. Visitors can add sizes and quantities to a cart saved on the device. Checkout is open; signed-in users can view their orders.
 
 ## Delegate portal and accommodation
 

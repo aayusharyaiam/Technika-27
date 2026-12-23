@@ -36,6 +36,7 @@ import {
   type CulturalTrack,
   type EventCategory,
   type EventData,
+  type FunTrack,
 } from "@/lib/events-data";
 import {
   FlameProvider,
@@ -55,14 +56,12 @@ const CATEGORY_ICON: Record<EventCategory, typeof Cpu> = {
   Fun: Gamepad2,
 };
 
-const CULTURAL_TRACKS: ("All" | CulturalTrack)[] = [
-  "All",
-  "Dance",
-  "Music",
-  "Drama",
-  "Literary",
-  "Fashion",
-];
+type Track = "All" | CulturalTrack | FunTrack;
+
+const TRACKS: Partial<Record<EventCategory, Track[]>> = {
+  Cultural: ["All", "Dance", "Music", "Drama", "Literary", "Fashion", "Art"],
+  Fun: ["All", "Esports", "Arena"],
+};
 
 type CategoryFilter = "All" | EventCategory;
 
@@ -341,9 +340,8 @@ export function EventsExperience() {
   const stats = useMemo(() => getEventStats(), []);
 
   const [category, setCategory] = useState<CategoryFilter>("All");
-  const [culturalTrack, setCulturalTrack] = useState<"All" | CulturalTrack>(
-    "All",
-  );
+  const [track, setTrack] = useState<Track>("All");
+  const tracks = category === "All" ? undefined : TRACKS[category];
   const [query, setQuery] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<EventData | null>(null);
   const briefTrigger = useRef<HTMLElement | null>(null);
@@ -352,13 +350,7 @@ export function EventsExperience() {
     const q = query.trim().toLowerCase();
     return events.filter((item) => {
       if (category !== "All" && item.category !== category) return false;
-      if (
-        category === "Cultural" &&
-        culturalTrack !== "All" &&
-        item.subCategory !== culturalTrack
-      ) {
-        return false;
-      }
+      if (track !== "All" && item.subCategory !== track) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -367,7 +359,7 @@ export function EventsExperience() {
         (item.subCategory?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [category, culturalTrack, query]);
+  }, [category, track, query]);
 
   const openBrief = useCallback((ev: EventData) => {
     briefTrigger.current = document.activeElement as HTMLElement | null;
@@ -383,7 +375,7 @@ export function EventsExperience() {
   const isFiltered = category !== "All" || query.trim() !== "";
   const clearFilters = () => {
     setCategory("All");
-    setCulturalTrack("All");
+    setTrack("All");
     setQuery("");
   };
 
@@ -472,7 +464,7 @@ export function EventsExperience() {
                     aria-pressed={active}
                     onClick={() => {
                       setCategory(task.id);
-                      if (task.id !== "Cultural") setCulturalTrack("All");
+                      if (task.id !== category) setTrack("All");
                     }}
                     className={`${styles.tab} ${active ? styles.tabActive : ""}`}
                   >
@@ -488,24 +480,24 @@ export function EventsExperience() {
               })}
             </div>
 
-            {category === "Cultural" && (
+            {tracks && (
               <div
                 className={styles.chips}
                 role="group"
                 aria-label="Filter by discipline"
               >
                 <span className={styles.chipsLabel}>Discipline</span>
-                {CULTURAL_TRACKS.map((track) => {
-                  const active = culturalTrack === track;
+                {tracks.map((option) => {
+                  const active = track === option;
                   return (
                     <button
-                      key={track}
+                      key={option}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setCulturalTrack(track)}
+                      onClick={() => setTrack(option)}
                       className={`${styles.chip} ${active ? styles.chipActive : ""}`}
                     >
-                      {track}
+                      {option}
                     </button>
                   );
                 })}
@@ -539,7 +531,7 @@ export function EventsExperience() {
             </div>
           ) : (
             <motion.ul
-              key={`${category}-${culturalTrack}-${query.trim().length > 0 ? "q" : "all"}`}
+              key={`${category}-${track}-${query.trim().length > 0 ? "q" : "all"}`}
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.22, ease: EASE }}
