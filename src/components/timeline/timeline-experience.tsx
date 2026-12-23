@@ -1392,20 +1392,20 @@ export function TimelineExperience() {
                 )}
               </div>
             </section>
+
+              <AnimatePresence>
+                {selectedEvent && (
+                  <EventBriefDialog
+                    key={selectedEvent.slug}
+                    ev={selectedEvent}
+                    reduced={reduced}
+                    onClose={closeBrief}
+                  />
+                )}
+              </AnimatePresence>
             </EventRegistrationProvider>
           </div>
         </main>
-
-        <AnimatePresence>
-          {selectedEvent && (
-            <EventBriefDialog
-              key={selectedEvent.slug}
-              ev={selectedEvent}
-              reduced={reduced}
-              onClose={closeBrief}
-            />
-          )}
-        </AnimatePresence>
       </div>
     </MotionConfig>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
@@ -27,7 +28,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Gift,
   Lock,
   Maximize2,
   Minus,
@@ -121,28 +121,6 @@ const PRODUCTS: readonly MerchProduct[] = [
         label: "Back",
       },
     ],
-  },
-  {
-    id: "2475",
-    type: "tee",
-    kicker: "Festival tee",
-    title: "Technika T-Shirt",
-    tagline: "Combed-cotton festival tee with the Technika ’27 insignia.",
-    price: null,
-    originalPrice: null,
-    icon: Shirt,
-    images: [],
-  },
-  {
-    id: "2476",
-    type: "combo",
-    kicker: "Bundle · Best value",
-    title: "Technika Combo",
-    tagline: "Jacket + T-Shirt bundle, each sized independently.",
-    price: null,
-    originalPrice: null,
-    icon: Gift,
-    images: [],
   },
 ];
 
@@ -258,12 +236,9 @@ function readStoredCart(): CartItem[] {
           typeof (item as CartItem).quantity === "number" &&
           (item as CartItem).quantity >= 1,
       )
-      .map((item) => {
+      .flatMap((item) => {
         const live = PRODUCTS.find((p) => p.id === item.productId);
-        return {
-          ...item,
-          price: live ? live.price : null,
-        };
+        return live ? [{ ...item, price: live.price }] : [];
       });
   } catch {
     return [];
@@ -680,6 +655,113 @@ function BrowserNotice() {
 /*  Product stage + card (all 3 equally sized)                                */
 /* -------------------------------------------------------------------------- */
 
+/* Size chart: from the official reference image */
+const SIZE_CHART_COLUMNS = ["Size", ...SIZES];
+const SIZE_CHART_ROWS: readonly string[][] = [
+  ["Chest", "40", "42", "44", "46", "48", "50"],
+  ["Length", "25", "26", "27", "28", "29", "31"],
+  ["Shoulder", "19", "20", "21", "22", "23", "25"],
+  ["Sleeve", "23.5", "24", "24.5", "25", "25.5", "27.5"],
+];
+
+function SizeChartButton() {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const trigger = triggerRef.current;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus({ preventScroll: true });
+    // Capture phase, so Escape closes only this popup and not the gallery under it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") e.preventDefault();
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.body.style.overflow = prevOverflow;
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen(true)}
+        className="-mb-2 block cursor-pointer ml-auto font-jakarta text-xs font-semibold text-fg-brand underline underline-offset-4"
+      >
+        Size chart
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            data-overlay-panel
+            data-lenis-prevent
+            className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-md"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              className="max-h-full w-full max-w-lg overflow-auto rounded-3xl border border-brand-border/70 bg-[#110a08] p-5 text-[#f7f2e7] shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h3 id={titleId} className="font-cinzel text-xl text-[#faf2e1]">
+                  Size chart
+                </h3>
+                <button
+                  ref={closeRef}
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close size chart"
+                  className="grid size-9 cursor-pointer place-items-center rounded-full border border-white/15"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <table className="w-full text-center font-jakarta text-xs tabular-nums sm:text-sm">
+                <thead className="text-fg-brand">
+                  <tr>
+                    {SIZE_CHART_COLUMNS.map((c) => (
+                      <th key={c} scope="col" className="border border-white/10 px-1 py-2">
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {SIZE_CHART_ROWS.map((row) => (
+                    <tr key={row[0]}>
+                      {row.map((cell, i) => (
+                        <td key={i} className="border border-white/10 px-1 py-2">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 function ProductStage({
   product,
   view,
@@ -699,7 +781,7 @@ function ProductStage({
 
   return (
     <div
-      className="relative isolate aspect-[4/3] w-full overflow-hidden border-b border-white/[0.07]"
+      className="relative isolate aspect-[4/3] w-full overflow-hidden border-b border-white/[0.07] md:aspect-auto md:h-full md:min-h-[520px] md:border-b-0 md:border-r"
       style={{
         perspective: 1000,
         backgroundImage:
@@ -755,7 +837,7 @@ function ProductStage({
                 images={product.images}
                 index={view}
                 priority={priority}
-                sizes="(max-width: 768px) 92vw, (max-width: 1200px) 46vw, 360px"
+                sizes="(max-width: 768px) 92vw, (max-width: 1200px) 46vw, 460px"
               />
             </m.div>
           </m.div>
@@ -838,34 +920,15 @@ function ProductCard({
   onOpen,
 }: CardProps) {
   const [view, setView] = useState(0);
-  const isCombo = product.type === "combo";
-
   return (
-    <m.div
-      variants={cardIn}
-      initial="hidden"
-      whileInView="show"
-      viewport={VIEWPORT}
-      className="h-full"
-    >
-      <m.article
-        whileHover={{ y: -4 }}
-        transition={{ duration: 0.35, ease: EASE }}
-        className="group relative flex h-full flex-col overflow-hidden rounded-[26px] border border-white/[0.08] shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] transition-colors duration-300 hover:border-brand-border"
+    <m.div variants={cardIn} initial="hidden" whileInView="show" viewport={VIEWPORT}>
+      <article
+        className="relative grid overflow-hidden rounded-[26px] border border-white/[0.08] shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] md:grid-cols-2"
         style={{
           backgroundImage:
             "linear-gradient(180deg, rgba(27,18,13,0.92), rgba(13,8,8,0.95))",
         }}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 z-20 h-px"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, var(--brand), transparent)",
-          }}
-        />
-
         <ProductStage
           product={product}
           view={view}
@@ -874,75 +937,53 @@ function ProductCard({
           priority={priority}
         />
 
-        <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex flex-col justify-center p-5 sm:p-8">
           <p className="font-jakarta text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-brand">
             {product.kicker}
           </p>
-          <h2 className="mt-1 font-cinzel text-xl font-medium leading-tight text-[#f7f2e7]">
+          <h2 className="mt-1 font-cinzel text-2xl font-medium leading-tight text-[#f7f2e7]">
             {product.title}
           </h2>
-          <p className="mt-1.5 font-jakarta text-[13px] leading-relaxed text-zinc-300/85">
+          <p className="mt-2 font-jakarta text-[13px] leading-relaxed text-zinc-300/85">
             {product.tagline}
           </p>
 
-          <div className="mt-auto pt-5">
-            <div className="border-t border-white/[0.08] pt-4">
-              <PriceTag
-                price={product.price}
-                originalPrice={product.originalPrice}
-              />
-            </div>
+          <div className="mt-5 border-t border-white/[0.08] pt-5">
+            <PriceTag price={product.price} originalPrice={product.originalPrice} />
+          </div>
 
-            <div className="mt-3.5 space-y-3 rounded-2xl border border-white/[0.07] bg-black/25 p-3.5">
-              {isCombo ? (
-                <>
-                  <Field label="Jacket size">
-                    <SizeChips
-                      label="Jacket size"
-                      value={sizes[`${product.id}_jacket`] || "M"}
-                      onChange={(v) => setSize(`${product.id}_jacket`, v)}
-                    />
-                  </Field>
-                  <Field label="T-shirt size">
-                    <SizeChips
-                      label="T-shirt size"
-                      value={sizes[`${product.id}_tshirt`] || "M"}
-                      onChange={(v) => setSize(`${product.id}_tshirt`, v)}
-                    />
-                  </Field>
-                </>
-              ) : (
-                <Field label="Size">
-                  <SizeChips
-                    label={`${product.title} size`}
-                    value={sizes[product.id] || "M"}
-                    onChange={(v) => setSize(product.id, v)}
-                  />
-                </Field>
-              )}
-
-              <div className="flex items-center justify-between pt-0.5">
-                <span className="font-jakarta text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9c4a0]">
-                  Quantity
-                </span>
-                <QtyStepper
-                  label={`${product.title} quantity`}
-                  value={qty}
-                  onChange={setQty}
+          <div className="mt-5 space-y-4">
+            <SizeChartButton />
+            <Field label="Size">
+              <div className="[&>div]:grid [&>div]:grid-cols-6 [&_button]:h-10 [&_button]:min-w-0 [&_button]:px-0">
+                <SizeChips
+                  label={`${product.title} size`}
+                  value={sizes[product.id] || "M"}
+                  onChange={(v) => setSize(product.id, v)}
                 />
               </div>
-            </div>
+            </Field>
 
-            {/* Action row: Add to cart + Buy now */}
-            <ProductActionRow
-              justAdded={justAdded}
-              busy={busy}
-              onAddToCart={onAddToCart}
-              onBuy={onBuy}
-            />
+            <div className="flex items-center justify-between">
+              <span className="font-jakarta text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9c4a0]">
+                Quantity
+              </span>
+              <QtyStepper
+                label={`${product.title} quantity`}
+                value={qty}
+                onChange={setQty}
+              />
+            </div>
           </div>
+
+          <ProductActionRow
+            justAdded={justAdded}
+            busy={busy}
+            onAddToCart={onAddToCart}
+            onBuy={onBuy}
+          />
         </div>
-      </m.article>
+      </article>
     </m.div>
   );
 }
@@ -1122,6 +1163,7 @@ function GalleryDialog({
                 variants={rise}
                 className="space-y-3 rounded-2xl border border-white/[0.07] bg-black/25 p-3.5"
               >
+                <SizeChartButton />
                 <Field label="Size">
                   <SizeChips
                     label={`${product.title} size`}
@@ -1625,8 +1667,7 @@ function OrdersDrawer({
                   No orders yet
                 </p>
                 <p className="max-w-[28ch] font-jakarta text-xs leading-relaxed text-zinc-400">
-                  Your jacket, tee, and combo orders will appear here once you
-                  place an order.
+                  Your jacket orders will appear here once you place an order.
                 </p>
               </m.div>
             )}
@@ -2205,7 +2246,7 @@ export function MerchandiseExperience() {
         >
           <MerchBackdrop frozen={overlayOpen} />
 
-          <div className="relative z-10 mx-auto max-w-6xl px-5 pb-40 pt-32 sm:px-8 sm:pb-52 sm:pt-36">
+          <div className="relative z-10 mx-auto max-w-4xl px-5 pb-40 pt-32 sm:px-8 sm:pb-52 sm:pt-36">
             {/* Compact header so the 3 products appear first */}
             <header className="mb-8 flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-4">
@@ -2246,7 +2287,7 @@ export function MerchandiseExperience() {
             {/* Equal 3-column grid for all 3 buyable products */}
             <section
               aria-label="Official merchandise catalogue"
-              className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+              className="w-full"
             >
               {PRODUCTS.map((p, i) => (
                 <ProductCard

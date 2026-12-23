@@ -1270,27 +1270,144 @@
   opacity: 0.65;
 }
 
-/* Paid event: name + phone before the payment page. */
-.payForm {
+/* Registration form: leader and team members. */
+.regDialog {
+  width: min(100% - 1.5rem, 44rem);
+  max-height: min(100dvh - 1.5rem, 52rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--brand) 45%, rgba(255, 240, 210, 0.2));
+  border-radius: 1rem;
+  background: #1c120c;
+  color: #f7eedb;
+}
+
+.regDialog::backdrop {
+  background: rgba(5, 4, 8, 0.8);
+}
+
+.regForm {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.regHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.regHeader h2 {
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.25rem;
+}
+
+.regHeader button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+}
+
+.regPerson,
+.regChoice {
+  min-width: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid rgba(255, 240, 210, 0.18);
+  border-radius: 0.75rem;
+}
+
+.regPerson legend,
+.regChoice legend {
+  padding: 0 0.4rem;
+  color: var(--gold-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.regPerson {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+
+.regPerson label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+
+.regPerson input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(255, 240, 210, 0.22);
+  border-radius: 0.5rem;
+  background: rgba(10, 8, 12, 0.78);
+  color: #f7eedb;
+  font-size: 1rem;
+}
+
+.regPerson input:read-only {
+  opacity: 0.7;
+}
+
+.regDialog :is(input, button):focus-visible {
+  outline: 2px solid var(--gold-soft);
+  outline-offset: 2px;
+}
+
+.regChoice {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.regChoice label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+}
+
+.regChoice input {
+  accent-color: var(--gold-soft);
+}
+
+.regHint {
+  font-size: 0.875rem;
+}
+
+.regAdd,
+.regRemove {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-self: start;
+  min-height: 2.75rem;
+  color: var(--gold-soft);
+  font-size: 0.875rem;
+}
+
+.regRemove {
+  grid-column: 1 / -1;
+}
+
+.regFooter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: 0.75rem;
 }
 
-.payForm input {
-  flex: 1 1 9rem;
-  min-width: 0;
-  padding: 0.55rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 240, 210, 0.22);
-  background: rgba(10, 8, 12, 0.78);
-  color: #f7eedb;
-  font-size: 0.85rem;
-}
-
-.payForm input:focus-visible {
-  outline: 2px solid var(--gold-soft);
-  outline-offset: 2px;
+.regFooter p {
+  flex: 1 1 14rem;
+  color: #ffb4a8;
+  font-size: 0.875rem;
 }

@@ -7,10 +7,29 @@ export type RegisteredEvents = Record<string, string>;
 /** Backend rules: BIT Patna = all events free; paid alumni/delegate pass = solo events free. */
 export type FreeAccess = "all" | "solo" | null;
 
+/** For events with separate solo (per participant) and team fees. */
+export type Entry = "solo" | "team";
+
+/** Including the leader; `solo` = may also be entered alone. */
+export type TeamSize = { min: number; max: number; solo?: boolean };
+
+export type Registration = {
+  entry: Entry;
+  name: string;
+  phone: string;
+  college: string;
+  /** Teams only, without the leader. */
+  members?: { name: string; email: string; phone: string; college: string }[];
+};
+
 export type RegistrationStatus = {
   access?: FreeAccess;
   /** Fee in rupees for this user per open event slug: 0 = free; missing = closed. */
   fees?: Record<string, number>;
+  /** Team fee, only for events that have a separate one; `fees` is then the solo fee. */
+  teamFees?: Record<string, number>;
+  /** Events that take teams; missing = solo only. */
+  teams?: Record<string, TeamSize>;
   /** Older backends: free registration allowed. */
   eligible?: boolean;
   events: RegisteredEvents;
@@ -49,6 +68,6 @@ export const getRegistrationStatus = (userId: string, signal: AbortSignal) =>
 export const getRegisteredEvents = (userId: string, signal: AbortSignal) =>
   eventApi<{ events: RegisteredEvents }>("/registered", userId, { signal });
 
-/** `details` is needed for paid events; omit it to resume a pending payment. */
-export const registerForEvent = (userId: string, slug: string, details?: { name: string; phone: string }) =>
+/** Omit `details` to resume a pending payment. */
+export const registerForEvent = (userId: string, slug: string, details?: Registration) =>
   eventApi<RegisterResult>(`/${encodeURIComponent(slug)}/register`, userId, { method: "POST", json: details ?? {} });
