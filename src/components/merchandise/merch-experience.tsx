@@ -1,17 +1,16 @@
 "use client";
 
+import type Lenis from "lenis";
 import Image from "next/image";
-import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
-  useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   AnimatePresence,
@@ -19,74 +18,46 @@ import {
   MotionConfig,
   domAnimation,
   m,
+  useScroll,
   useSpring,
+  useTransform,
   type Variants,
 } from "motion/react";
 import {
   AlertTriangle,
   ArrowUpRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   Lock,
-  Maximize2,
   Minus,
   Plus,
   RefreshCw,
   ScrollText,
   ShieldAlert,
-  Shirt,
   ShoppingBag,
   Sparkles,
   Trash2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { useHouse } from "@/components/house-provider";
-import { getLogoPalette } from "@/components/dynamic-loading/house-palette";
 import { getSupabase } from "@/lib/supabase/client";
 import { MerchBackdrop } from "./merch-backdrop";
+import { ZipperStage } from "./zipper-stage";
+import type { Chapter } from "./zipper-scene";
 
 /* -------------------------------------------------------------------------- */
 /*  Config & types                                                            */
 /* -------------------------------------------------------------------------- */
 
-type ProductType = "jacket" | "tee" | "combo";
-
-/** Flip to `true` once final prices are confirmed to re-enable direct checkout. */
+/** Flip to `true` to open checkout. Until then visitors can only fill a cart. */
 const SALES_OPEN = false;
 
-interface ProductImage {
-  src: string;
-  alt: string;
-  label: string;
-}
-
-interface MerchProduct {
-  id: "2474" | "2475" | "2476";
-  type: ProductType;
-  kicker: string;
-  title: string;
-  tagline: string;
-  price: number | null;
-  originalPrice: number | null;
-  icon: LucideIcon;
-  images: readonly ProductImage[];
-}
-
 interface CheckoutItem {
-  productId: MerchProduct["id"];
+  productId: typeof PRODUCT.id;
   size: string;
   quantity: number;
 }
 
 interface CartItem extends CheckoutItem {
   key: string;
-  type: ProductType;
-  title: string;
-  price: number | null;
-  image?: string;
 }
 
 interface MerchOrder {
@@ -99,32 +70,28 @@ interface MerchOrder {
   quantity: number;
 }
 
-const PRODUCTS: readonly MerchProduct[] = [
-  {
-    id: "2474",
-    type: "jacket",
-    kicker: "Winter outerwear",
-    title: "Official Bit Mesra Jacket",
-    tagline: "Full-zip winter jacket with crest & campus emblem.",
-    price: 999,
-    originalPrice: null,
-    icon: Shirt,
-    images: [
-      {
-        src: "/images/merch_front.png",
-        alt: "Official Bit Mesra Jacket front with Technika ’27 crest",
-        label: "Front",
-      },
-      {
-        src: "/images/merch_back.png",
-        alt: "Official Bit Mesra Jacket back with BIT Mesra print",
-        label: "Back",
-      },
-    ],
-  },
-];
+/** The only piece on sale. `type` is what the order API calls it. */
+const PRODUCT = {
+  id: "2474",
+  type: "jacket",
+  title: "Technika Zipper",
+  price: 999,
+  image: "/images/merch_front.png",
+} as const;
 
-const SIZES = ["S", "M", "L", "XL", "XXL", "XXXL"] as const;
+/** Garment measurements in inches, from the official size reference. */
+const SIZE_CHART = [
+  { size: "S", chest: 40, length: 25, shoulder: 19, sleeve: 23.5 },
+  { size: "M", chest: 42, length: 26, shoulder: 20, sleeve: 24 },
+  { size: "L", chest: 44, length: 27, shoulder: 21, sleeve: 24.5 },
+  { size: "XL", chest: 46, length: 28, shoulder: 22, sleeve: 25 },
+  { size: "XXL", chest: 48, length: 29, shoulder: 23, sleeve: 25.5 },
+  { size: "3XL", chest: 50, length: 31, shoulder: 25, sleeve: 27.5 },
+] as const;
+const MEASURES = ["chest", "length", "shoulder", "sleeve"] as const;
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
 const CART_STORAGE_KEY = "technika:merch-cart:v1";
 
 const BASE_API_URL = (
@@ -149,28 +116,8 @@ const rise: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
 };
 
-const cardIn: Variants = {
-  hidden: { opacity: 0, y: 28, scale: 0.985 },
-  show: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.65,
-      ease: EASE,
-      when: "beforeChildren",
-      staggerChildren: 0.05,
-    },
-  },
-};
-
-const VIEWPORT = { once: true, amount: 0.1 } as const;
-
 const cn = (...c: Array<string | false | null | undefined>) =>
   c.filter(Boolean).join(" ");
-
-const brandMix = (pct: number) =>
-  `color-mix(in srgb, var(--brand, #d6a44a) ${pct}%, transparent)`;
 
 /* -------------------------------------------------------------------------- */
 /*  Network & environment helpers                                             */
@@ -236,122 +183,59 @@ function readStoredCart(): CartItem[] {
           typeof (item as CartItem).quantity === "number" &&
           (item as CartItem).quantity >= 1,
       )
-      .flatMap((item) => {
-        const live = PRODUCTS.find((p) => p.id === item.productId);
-        return live ? [{ ...item, price: live.price }] : [];
-      });
+      .filter((item) => item.productId === PRODUCT.id)
+      .map(({ key, productId, size, quantity }) => ({
+        key,
+        productId,
+        size,
+        quantity,
+      }));
   } catch {
     return [];
   }
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Official Technika '27 Crest Mark                                          */
-/* -------------------------------------------------------------------------- */
-
-const CREST_SHAPES = [
-  "M95 131 L245 287 H653 L704 341 V1053 L862 885 V316 L703 131 Z",
-  "M763 131 L898 287 H1116 L1262 131 Z",
-  "M507 323 H636 L671 360 V1053 L507 885 Z",
-] as const;
-
-function TechnikaCrestLogo() {
-  const { house } = useHouse();
-  const palette = getLogoPalette(house);
-  const gradId = `merch-tk-${useId().replace(/:/g, "")}`;
-
-  return (
-    <m.div
-      aria-hidden="true"
-      initial={{ scale: 0.9, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ duration: 0.65, ease: EASE }}
-      className="relative flex items-center gap-2.5 rounded-2xl border border-brand-border/60 bg-[#140d09]/90 px-3.5 py-2 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.85)]"
-    >
-      <svg
-        viewBox="94 130 1169 924"
-        className="size-7 shrink-0 overflow-visible sm:size-8"
-        focusable="false"
-      >
-        <defs>
-          <linearGradient
-            id={gradId}
-            gradientUnits="userSpaceOnUse"
-            x1="0"
-            y1="131"
-            x2="0"
-            y2="1053"
-          >
-            <stop offset="0" stopColor={palette.top} />
-            <stop offset="0.5" stopColor={palette.mid} />
-            <stop offset="1" stopColor={palette.bottom} />
-          </linearGradient>
-        </defs>
-        {CREST_SHAPES.map((d) => (
-          <path key={d} d={d} fill={`url(#${gradId})`} />
-        ))}
-      </svg>
-      <div className="flex flex-col leading-none">
-        <span className="font-cinzel text-xs font-semibold tracking-[0.16em] text-[#faf2e1]">
-          TECHNIKA
-        </span>
-        <span className="mt-0.5 font-jakarta text-[10px] font-semibold tracking-[0.26em] text-fg-brand">
-          EDITION ’27
-        </span>
-      </div>
-    </m.div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Small building blocks                                                     */
 /* -------------------------------------------------------------------------- */
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="font-jakarta text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9c4a0]">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
 
 function SizeChips({
   value,
   onChange,
-  label,
+  name = "size",
 }: {
   value: string;
   onChange: (size: string) => void;
-  label: string;
+  name?: string;
 }) {
   return (
     <div
       role="radiogroup"
-      aria-label={label}
-      className="flex flex-wrap gap-1.5"
+      aria-label="Size"
+      className="grid grid-cols-6 gap-1.5 sm:gap-2"
     >
-      {SIZES.map((s) => {
-        const active = s === value;
+      {SIZE_CHART.map(({ size }) => {
+        const active = size === value;
         return (
-          <m.button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(s)}
-            whileTap={{ scale: 0.92 }}
+          <label
+            key={size}
             className={cn(
-              "h-8 min-w-10 cursor-pointer rounded-full border px-2.5 font-jakarta text-xs font-semibold transition-colors duration-200",
+              "grid h-11 cursor-pointer place-items-center rounded-full border font-jakarta text-sm font-semibold transition-colors duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-[color:var(--ring)]",
               active
-                ? "border-brand bg-brand text-brand-on shadow-glow-brand"
-                : "border-white/10 bg-white/[0.04] text-[#eadbc0] hover:border-brand-border hover:text-fg-brand",
+                ? "border-brand bg-brand text-brand-on"
+                : "border-white/20 bg-black/40 text-[#eadbc0] hover:border-brand hover:text-fg-brand",
             )}
           >
-            {s}
-          </m.button>
+            <input
+              type="radio"
+              name={name}
+              value={size}
+              checked={active}
+              onChange={() => onChange(size)}
+              className="sr-only"
+            />
+            {size}
+          </label>
         );
       })}
     </div>
@@ -421,184 +305,6 @@ function QtyStepper({
   );
 }
 
-function PriceTag({
-  price,
-  originalPrice,
-}: {
-  price: number | null;
-  originalPrice: number | null;
-}) {
-  if (price == null) {
-    return (
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-cinzel text-lg font-medium tracking-wide text-fg-brand">
-          Price TBA
-        </span>
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-jakarta text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-400">
-          Coming soon
-        </span>
-      </div>
-    );
-  }
-  const save = originalPrice != null ? originalPrice - price : 0;
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <div className="flex items-baseline gap-2.5">
-        <span className="font-cinzel text-2xl font-semibold tabular-nums text-fg-brand">
-          ₹{price.toLocaleString("en-IN")}
-        </span>
-        {originalPrice != null && (
-          <span className="font-jakarta text-xs text-zinc-500 line-through tabular-nums">
-            ₹{originalPrice.toLocaleString("en-IN")}
-          </span>
-        )}
-      </div>
-      {save > 0 && (
-        <span className="rounded-full border border-brand-border/60 bg-brand-soft px-2.5 py-0.5 font-jakarta text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-brand">
-          Save ₹{save}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function ProductActionRow({
-  justAdded,
-  busy,
-  onAddToCart,
-  onBuy,
-}: {
-  justAdded: boolean;
-  busy: boolean;
-  onAddToCart: () => void;
-  onBuy: () => void;
-}) {
-  const buyDisabled = !SALES_OPEN || busy;
-  return (
-    <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-[1.15fr_0.85fr]">
-      <m.button
-        type="button"
-        whileHover={{ y: -1 }}
-        whileTap={{ scale: 0.97 }}
-        onClick={onAddToCart}
-        className={cn(
-          "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl border px-4 font-jakarta text-[13px] font-semibold transition-all duration-200",
-          justAdded
-            ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200 shadow-[0_0_24px_-10px_rgba(16,185,129,0.5)]"
-            : "border-brand-border bg-brand text-brand-on shadow-glow-brand hover:bg-brand-hover",
-        )}
-      >
-        {justAdded ? (
-          <>
-            <Check size={15} />
-            Added to cart
-          </>
-        ) : (
-          <>
-            <ShoppingBag size={15} />
-            Add to cart
-          </>
-        )}
-      </m.button>
-
-      <m.button
-        type="button"
-        disabled={buyDisabled}
-        aria-disabled={buyDisabled}
-        title={
-          SALES_OPEN
-            ? "Proceed straight to checkout"
-            : "Checkout unlocks once pricing is finalized"
-        }
-        whileTap={buyDisabled ? undefined : { scale: 0.97 }}
-        onClick={onBuy}
-        className={cn(
-          "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border px-4 font-jakarta text-[13px] font-medium transition-all duration-200",
-          buyDisabled
-            ? "cursor-not-allowed border-white/10 bg-white/[0.03] text-zinc-400/65"
-            : "cursor-pointer border-brand-border/75 bg-white/[0.04] text-[#faf2e1] hover:border-brand hover:bg-brand-soft hover:text-fg-brand",
-        )}
-      >
-        {SALES_OPEN ? (
-          <>
-            {busy ? "Wait…" : "Buy now"}
-            <ArrowUpRight size={15} />
-          </>
-        ) : (
-          <>
-            <Lock size={13} />
-            Buy now
-          </>
-        )}
-      </m.button>
-    </div>
-  );
-}
-
-function PhotoPending({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <div className="absolute inset-0 grid place-items-center">
-      <div className="relative grid size-32 place-items-center sm:size-36">
-        <m.span
-          aria-hidden="true"
-          className="absolute inset-0 rounded-full border border-dashed border-brand-border/70"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 48, ease: "linear", repeat: Infinity }}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-3.5 rounded-full border border-white/[0.07]"
-        />
-        <Icon size={36} strokeWidth={1.2} className="text-fg-brand" />
-      </div>
-      <p className="absolute inset-x-0 bottom-5 text-center font-[family-name:var(--font-hand)] text-base text-[#e6cfab]/80">
-        Preview arriving shortly
-      </p>
-    </div>
-  );
-}
-
-function CrossfadeImages({
-  images,
-  index,
-  sizes,
-  priority,
-  className = "object-contain p-4",
-}: {
-  images: readonly ProductImage[];
-  index: number;
-  sizes: string;
-  priority?: boolean;
-  className?: string;
-}) {
-  return (
-    <>
-      {images.map((img, i) => (
-        <m.div
-          key={img.src}
-          className="absolute inset-0"
-          initial={false}
-          animate={{
-            opacity: i === index ? 1 : 0,
-            scale: i === index ? 1 : 0.96,
-          }}
-          transition={{ duration: 0.5, ease: EASE }}
-        >
-          <Image
-            src={img.src}
-            alt={img.alt}
-            fill
-            sizes={sizes}
-            priority={priority && i === 0}
-            draggable={false}
-            className={className}
-          />
-        </m.div>
-      ))}
-    </>
-  );
-}
-
 function BrowserNotice() {
   const isInApp = useSyncExternalStore(
     emptySubscribe,
@@ -652,566 +358,159 @@ function BrowserNotice() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Product stage + card (all 3 equally sized)                                */
+/*  Page sections                                                             */
 /* -------------------------------------------------------------------------- */
 
-/* Size chart: from the official reference image */
-const SIZE_CHART_COLUMNS = ["Size", ...SIZES];
-const SIZE_CHART_ROWS: readonly string[][] = [
-  ["Chest", "40", "42", "44", "46", "48", "50"],
-  ["Length", "25", "26", "27", "28", "29", "31"],
-  ["Shoulder", "19", "20", "21", "22", "23", "25"],
-  ["Sleeve", "23.5", "24", "24.5", "25", "25.5", "27.5"],
-];
-
-function SizeChartButton() {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const trigger = triggerRef.current;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus({ preventScroll: true });
-    // Capture phase, so Escape closes only this popup and not the gallery under it
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Tab") e.preventDefault();
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      document.body.style.overflow = prevOverflow;
-      trigger?.focus({ preventScroll: true });
-    };
-  }, [open]);
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen(true)}
-        className="-mb-2 block cursor-pointer ml-auto font-jakarta text-xs font-semibold text-fg-brand underline underline-offset-4"
-      >
-        Size chart
-      </button>
-
-      {open &&
-        createPortal(
-          <div
-            data-overlay-panel
-            data-lenis-prevent
-            className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-md"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setOpen(false);
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={titleId}
-              className="max-h-full w-full max-w-lg overflow-auto rounded-3xl border border-brand-border/70 bg-[#110a08] p-5 text-[#f7f2e7] shadow-2xl"
-            >
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h3 id={titleId} className="font-cinzel text-xl text-[#faf2e1]">
-                  Size chart
-                </h3>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close size chart"
-                  className="grid size-9 cursor-pointer place-items-center rounded-full border border-white/15"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-              <table className="w-full text-center font-jakarta text-xs tabular-nums sm:text-sm">
-                <thead className="text-fg-brand">
-                  <tr>
-                    {SIZE_CHART_COLUMNS.map((c) => (
-                      <th key={c} scope="col" className="border border-white/10 px-1 py-2">
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {SIZE_CHART_ROWS.map((row) => (
-                    <tr key={row[0]}>
-                      {row.map((cell, i) => (
-                        <td key={i} className="border border-white/10 px-1 py-2">
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-function ProductStage({
-  product,
-  view,
-  onView,
-  onOpen,
-  priority = false,
-}: {
-  product: MerchProduct;
-  view: number;
-  onView: (i: number) => void;
-  onOpen: () => void;
-  priority?: boolean;
-}) {
-  const rotX = useSpring(0, { stiffness: 120, damping: 18 });
-  const rotY = useSpring(0, { stiffness: 120, damping: 18 });
-  const hasImages = product.images.length > 0;
+/** A zip down the side of the stage: the slider follows the page scroll. */
+function ZipTrack({ target }: { target: RefObject<HTMLElement | null> }) {
+  const { scrollYProgress } = useScroll({
+    target,
+    offset: ["start start", "end end"],
+  });
+  const p = useSpring(scrollYProgress, { stiffness: 140, damping: 28 });
+  const top = useTransform(p, (v) => `${v * 100}%`);
+  const closed = useTransform(p, (v) => `inset(${v * 100}% 0 0 0)`);
+  const open = useTransform(p, (v) => `inset(0 0 ${(1 - v) * 100}% 0)`);
+  const teeth = (offset: number): CSSProperties => ({
+    backgroundImage:
+      "repeating-linear-gradient(180deg, var(--brand) 0 4px, transparent 4px 10px)",
+    backgroundPositionY: offset,
+  });
 
   return (
     <div
-      className="relative isolate aspect-[4/3] w-full overflow-hidden border-b border-white/[0.07] md:aspect-auto md:h-full md:min-h-[520px] md:border-b-0 md:border-r"
-      style={{
-        perspective: 1000,
-        backgroundImage:
-          "radial-gradient(ellipse at 50% 42%, #2b1c12 0%, #160e0a 62%, #0b0606 100%)",
-      }}
-      onPointerMove={(e) => {
-        if (!hasImages || e.pointerType !== "mouse") return;
-        const r = e.currentTarget.getBoundingClientRect();
-        rotY.set(((e.clientX - r.left) / r.width - 0.5) * 9);
-        rotX.set(-((e.clientY - r.top) / r.height - 0.5) * 6);
-      }}
-      onPointerLeave={() => {
-        rotX.set(0);
-        rotY.set(0);
-      }}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-[12%] -left-6 hidden w-8 lg:block"
     >
-      {/* Candlelit spotlight */}
-      <m.div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          backgroundImage: `radial-gradient(62% 56% at 50% 42%, ${brandMix(28)}, transparent 72%)`,
-        }}
-        animate={{ opacity: [0.7, 1, 0.7] }}
-        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-      />
-
-      {hasImages ? (
-        <>
-          <div
-            aria-hidden="true"
-            className="absolute bottom-[10%] left-1/2 h-4 w-[52%] -translate-x-1/2"
-            style={{
-              backgroundImage:
-                "radial-gradient(closest-side, rgba(0,0,0,0.72), transparent)",
-            }}
-          />
-          <m.div
-            className="absolute inset-0 cursor-pointer"
-            style={{ rotateX: rotX, rotateY: rotY }}
-            onClick={onOpen}
-          >
-            <m.div
-              className="absolute inset-0"
-              animate={{ y: [0, -6, 0] }}
-              transition={{
-                duration: 6.5,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            >
-              <CrossfadeImages
-                images={product.images}
-                index={view}
-                priority={priority}
-                sizes="(max-width: 768px) 92vw, (max-width: 1200px) 46vw, 460px"
-              />
-            </m.div>
-          </m.div>
-
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-label={`View ${product.title} larger`}
-            className="absolute right-3 top-3 z-10 grid size-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-black/60 text-[#eadbc0] transition hover:border-brand hover:text-fg-brand"
-          >
-            <Maximize2 size={14} />
-          </button>
-
-          {product.images.length > 1 && (
-            <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center">
-              <div
-                role="tablist"
-                aria-label={`${product.title} view`}
-                className="relative flex rounded-full border border-white/10 bg-black/65 p-1"
-              >
-                <m.span
-                  aria-hidden="true"
-                  className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-brand"
-                  animate={{ x: view === 0 ? "0%" : "100%" }}
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                />
-                {product.images.map((img, i) => (
-                  <button
-                    key={img.src}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === view}
-                    onClick={() => onView(i)}
-                    className={cn(
-                      "relative z-10 w-16 cursor-pointer rounded-full px-2.5 py-1 font-jakarta text-[11px] font-semibold transition-colors duration-200",
-                      i === view
-                        ? "text-brand-on"
-                        : "text-[#eadbc0] hover:text-fg-brand",
-                    )}
-                  >
-                    {img.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </>
-      ) : (
-        <PhotoPending icon={product.icon} />
-      )}
+      {/* below the slider the teeth still interlock */}
+      <m.div className="absolute inset-0 opacity-80" style={{ clipPath: closed }}>
+        <span className="absolute inset-y-0 left-[9px] w-[8px]" style={teeth(0)} />
+        <span className="absolute inset-y-0 left-[15px] w-[8px]" style={teeth(5)} />
+      </m.div>
+      {/* above it they have parted */}
+      <m.div className="absolute inset-0 opacity-40" style={{ clipPath: open }}>
+        <span className="absolute inset-y-0 left-0 w-[7px]" style={teeth(0)} />
+        <span className="absolute inset-y-0 right-0 w-[7px]" style={teeth(5)} />
+      </m.div>
+      <m.svg
+        viewBox="0 0 32 64"
+        className="absolute left-0 h-16 w-8 -translate-y-3"
+        style={{ top }}
+      >
+        <path
+          d="M3 0h26l-3 17a5 5 0 0 1-5 4H11a5 5 0 0 1-5-4Z"
+          fill="var(--brand)"
+        />
+        <path
+          d="M12 15h8v8l3 27a7 7 0 0 1-14 0l3-27Zm4 30a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"
+          fill="#faf2e1"
+          fillRule="evenodd"
+        />
+      </m.svg>
     </div>
   );
 }
 
-interface CardProps {
-  product: MerchProduct;
-  priority?: boolean;
-  sizes: Record<string, string>;
-  setSize: (key: string, value: string) => void;
-  qty: number;
-  setQty: (n: number) => void;
-  busy: boolean;
-  justAdded: boolean;
-  onAddToCart: () => void;
-  onBuy: () => void;
-  onOpen: () => void;
-}
-
-function ProductCard({
-  product,
-  priority = false,
-  sizes,
-  setSize,
-  qty,
-  setQty,
-  busy,
-  justAdded,
-  onAddToCart,
-  onBuy,
-  onOpen,
-}: CardProps) {
-  const [view, setView] = useState(0);
-  return (
-    <m.div variants={cardIn} initial="hidden" whileInView="show" viewport={VIEWPORT}>
-      <article
-        className="relative grid overflow-hidden rounded-[26px] border border-white/[0.08] shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] md:grid-cols-2"
-        style={{
-          backgroundImage:
-            "linear-gradient(180deg, rgba(27,18,13,0.92), rgba(13,8,8,0.95))",
-        }}
-      >
-        <ProductStage
-          product={product}
-          view={view}
-          onView={setView}
-          onOpen={onOpen}
-          priority={priority}
-        />
-
-        <div className="flex flex-col justify-center p-5 sm:p-8">
-          <p className="font-jakarta text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-brand">
-            {product.kicker}
-          </p>
-          <h2 className="mt-1 font-cinzel text-2xl font-medium leading-tight text-[#f7f2e7]">
-            {product.title}
-          </h2>
-          <p className="mt-2 font-jakarta text-[13px] leading-relaxed text-zinc-300/85">
-            {product.tagline}
-          </p>
-
-          <div className="mt-5 border-t border-white/[0.08] pt-5">
-            <PriceTag price={product.price} originalPrice={product.originalPrice} />
-          </div>
-
-          <div className="mt-5 space-y-4">
-            <SizeChartButton />
-            <Field label="Size">
-              <div className="[&>div]:grid [&>div]:grid-cols-6 [&_button]:h-10 [&_button]:min-w-0 [&_button]:px-0">
-                <SizeChips
-                  label={`${product.title} size`}
-                  value={sizes[product.id] || "M"}
-                  onChange={(v) => setSize(product.id, v)}
-                />
-              </div>
-            </Field>
-
-            <div className="flex items-center justify-between">
-              <span className="font-jakarta text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9c4a0]">
-                Quantity
-              </span>
-              <QtyStepper
-                label={`${product.title} quantity`}
-                value={qty}
-                onChange={setQty}
-              />
-            </div>
-          </div>
-
-          <ProductActionRow
-            justAdded={justAdded}
-            busy={busy}
-            onAddToCart={onAddToCart}
-            onBuy={onBuy}
-          />
-        </div>
-      </article>
-    </m.div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Overlays: Gallery, Cart Drawer, Orders Drawer                             */
-/* -------------------------------------------------------------------------- */
-
-function GalleryDialog({
-  product,
-  index,
-  setIndex,
-  size,
-  onSizeChange,
-  qty,
-  onQtyChange,
-  busy,
-  justAdded,
-  onAddToCart,
-  onBuy,
-  onClose,
+/** One scroll stop. On desktop the sticky stage illustrates it. */
+function Detail({
+  chapter,
+  title,
+  children,
+  image,
 }: {
-  product: MerchProduct;
-  index: number;
-  setIndex: (i: number) => void;
-  size: string;
-  onSizeChange: (s: string) => void;
-  qty: number;
-  onQtyChange: (n: number) => void;
-  busy: boolean;
-  justAdded: boolean;
-  onAddToCart: () => void;
-  onBuy: () => void;
-  onClose: () => void;
+  chapter: Chapter;
+  title: string;
+  children: ReactNode;
+  /** Cropped photo for small screens, where the stage is not sticky. */
+  image: { src: string; alt: string; className: string };
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
-  const last = product.images.length - 1;
-
   return (
-    <m.div
-      key="gallery"
-      role="dialog"
-      aria-modal="true"
-      aria-label={product.title}
-      className="fixed inset-x-0 bottom-0 top-14 z-40 grid place-items-center bg-black/80 p-4 sm:top-16 lg:top-[72px]"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <section
+      data-chapter={chapter}
+      className="flex flex-col justify-center py-12 lg:min-h-screen lg:py-24"
     >
-      <m.div
-        ref={panelRef}
-        tabIndex={-1}
-        data-overlay-panel
-        data-lenis-prevent
-        className="relative max-h-full w-full max-w-4xl overflow-y-auto overscroll-contain rounded-[28px] border border-brand-border/70 bg-[#110a08] p-5 text-[#f7f2e7] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.95)] outline-none sm:p-7"
-        initial={{ opacity: 0, y: 26, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 16, scale: 0.98 }}
-        transition={{ duration: 0.42, ease: EASE }}
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-px"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, var(--brand), transparent)",
-          }}
+      <div className="relative mb-7 aspect-[4/3] overflow-hidden rounded-3xl border border-white/10 bg-[#130c0a] lg:hidden">
+        <Image
+          src={image.src}
+          alt={image.alt}
+          fill
+          sizes="(max-width: 1024px) 200vw, 1px"
+          className={cn("object-cover", image.className)}
         />
-
-        <div className="mb-5 flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
-          <div>
-            <p className="font-jakarta text-xs font-semibold uppercase tracking-[0.18em] text-fg-brand">
-              {product.kicker}
-            </p>
-            <h3 className="mt-1 font-cinzel text-2xl font-medium text-[#faf2e1]">
-              {product.title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close gallery"
-            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition hover:border-brand-border hover:text-white"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-          <div
-            className="relative aspect-[4/4] overflow-hidden rounded-2xl border border-white/[0.08] md:col-span-7"
-            style={{
-              backgroundImage:
-                "radial-gradient(ellipse at 50% 42%, #2b1c12 0%, #160e0a 62%, #0b0606 100%)",
-            }}
-          >
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{
-                backgroundImage: `radial-gradient(62% 56% at 50% 42%, ${brandMix(28)}, transparent 72%)`,
-              }}
-            />
-            <CrossfadeImages
-              images={product.images}
-              index={index}
-              sizes="(max-width: 768px) 92vw, 520px"
-              priority
-            />
-
-            <button
-              type="button"
-              aria-label="Previous view"
-              onClick={() => setIndex(Math.max(0, index - 1))}
-              disabled={index === 0}
-              className="absolute left-3 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-black/65 text-white transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronLeft size={17} />
-            </button>
-            <button
-              type="button"
-              aria-label="Next view"
-              onClick={() => setIndex(Math.min(last, index + 1))}
-              disabled={index >= last}
-              className="absolute right-3 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-black/65 text-white transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
-
-          <m.div
-            className="flex flex-col justify-between gap-5 md:col-span-5"
-            variants={stagger}
-            initial="hidden"
-            animate="show"
-          >
-            <div className="space-y-4">
-              <m.div variants={rise} className="flex gap-2.5">
-                {product.images.map((img, i) => (
-                  <button
-                    key={img.src}
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    aria-label={`Show ${img.label.toLowerCase()} view`}
-                    aria-current={i === index}
-                    className={cn(
-                      "relative size-20 shrink-0 cursor-pointer overflow-hidden rounded-xl border bg-[#1a110c] transition-all duration-200",
-                      i === index
-                        ? "border-brand shadow-glow-brand"
-                        : "border-white/15 opacity-65 hover:opacity-100",
-                    )}
-                  >
-                    <Image
-                      src={img.src}
-                      alt=""
-                      fill
-                      sizes="80px"
-                      className="object-contain p-1.5"
-                    />
-                  </button>
-                ))}
-              </m.div>
-
-              <m.p
-                variants={rise}
-                className="font-jakarta text-sm leading-relaxed text-zinc-300/90"
-              >
-                {product.tagline}
-              </m.p>
-
-              <m.div
-                variants={rise}
-                className="space-y-3 rounded-2xl border border-white/[0.07] bg-black/25 p-3.5"
-              >
-                <SizeChartButton />
-                <Field label="Size">
-                  <SizeChips
-                    label={`${product.title} size`}
-                    value={size}
-                    onChange={onSizeChange}
-                  />
-                </Field>
-                <div className="flex items-center justify-between">
-                  <span className="font-jakarta text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9c4a0]">
-                    Quantity
-                  </span>
-                  <QtyStepper
-                    label={`${product.title} quantity`}
-                    value={qty}
-                    onChange={onQtyChange}
-                  />
-                </div>
-              </m.div>
-            </div>
-
-            <m.div
-              variants={rise}
-              className="space-y-3 border-t border-white/[0.08] pt-4"
-            >
-              <PriceTag
-                price={product.price}
-                originalPrice={product.originalPrice}
-              />
-              <ProductActionRow
-                justAdded={justAdded}
-                busy={busy}
-                onAddToCart={onAddToCart}
-                onBuy={onBuy}
-              />
-            </m.div>
-          </m.div>
-        </div>
+      </div>
+      <m.div
+        variants={stagger}
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, amount: 0.4 }}
+      >
+        <m.h2
+          variants={rise}
+          className="font-harryp text-5xl leading-none text-fg-brand sm:text-6xl"
+        >
+          {title}
+        </m.h2>
+        <m.p
+          variants={rise}
+          className="mt-5 max-w-[34ch] font-serif text-xl leading-relaxed text-[#eadbc0] sm:text-2xl"
+        >
+          {children}
+        </m.p>
       </m.div>
-    </m.div>
+    </section>
   );
 }
+
+function SizeTable({ selected }: { selected: string }) {
+  return (
+    <table className="mt-7 w-full max-w-xl border-collapse font-jakarta text-sm tabular-nums">
+      <caption className="sr-only">Zipper measurements in inches</caption>
+      <thead>
+        <tr className="border-b border-brand-border text-left text-fg-brand">
+          <th scope="col" className="py-3 pl-3 font-semibold">
+            Size
+          </th>
+          {MEASURES.map((name) => (
+            <th
+              key={name}
+              scope="col"
+              className="py-3 pr-3 text-right font-semibold capitalize"
+            >
+              {name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {SIZE_CHART.map((row) => (
+          <tr
+            key={row.size}
+            className={cn(
+              "border-b border-white/10 transition-colors duration-300",
+              row.size === selected ? "bg-brand-soft text-white" : "text-[#d9c9a3]",
+            )}
+          >
+            <th scope="row" className="py-3 pl-3 text-left font-semibold">
+              {row.size}
+            </th>
+            {MEASURES.map((name) => (
+              <td key={name} className="py-3 pr-3 text-right">
+                {row[name]}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Overlays: Cart Drawer, Orders Drawer                                      */
+/* -------------------------------------------------------------------------- */
 
 function CartDrawer({
   items,
-  subtotal,
-  comboDiscount,
-  total,
-  hasUnknownPrice,
   busy,
   onClose,
   onUpdateQty,
@@ -1220,10 +519,6 @@ function CartDrawer({
   onCheckout,
 }: {
   items: CartItem[];
-  subtotal: number;
-  comboDiscount: number;
-  total: number;
-  hasUnknownPrice: boolean;
   busy: boolean;
   onClose: () => void;
   onUpdateQty: (key: string, qty: number) => void;
@@ -1337,8 +632,7 @@ function CartDrawer({
                   Your cart is empty
                 </p>
                 <p className="max-w-[26ch] font-jakarta text-xs leading-relaxed text-zinc-400">
-                  Pick a size on any piece and tap Add to cart to pack your
-                  provisions.
+                  Pick your size and tap Add to cart.
                 </p>
               </m.div>
             ) : (
@@ -1361,24 +655,20 @@ function CartDrawer({
                     >
                       <div className="flex gap-3.5">
                         <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-[#23160f]">
-                          {item.image ? (
-                            <Image
-                              src={item.image}
-                              alt={item.title}
-                              fill
-                              sizes="64px"
-                              className="object-contain p-1.5"
-                            />
-                          ) : (
-                            <Shirt size={22} className="text-fg-brand" />
-                          )}
+                          <Image
+                            src={PRODUCT.image}
+                            alt=""
+                            fill
+                            sizes="64px"
+                            className="object-contain p-1"
+                          />
                         </div>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <h4 className="truncate font-cinzel text-sm font-medium text-[#faf2e1]">
-                                {item.title}
+                                {PRODUCT.title}
                               </h4>
                               <p className="mt-0.5 font-jakarta text-xs text-zinc-400">
                                 Size: {item.size}
@@ -1387,7 +677,7 @@ function CartDrawer({
                             <button
                               type="button"
                               onClick={() => onRemove(item.key)}
-                              aria-label={`Remove ${item.title}`}
+                              aria-label={`Remove ${PRODUCT.title}`}
                               className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.06] hover:text-rose-300"
                             >
                               <Trash2 size={14} />
@@ -1396,16 +686,14 @@ function CartDrawer({
 
                           <div className="mt-3 flex items-center justify-between gap-3">
                             <QtyStepper
-                              label={`${item.title} cart quantity`}
+                              label={`${PRODUCT.title} cart quantity`}
                               value={item.quantity}
                               max={10}
                               allowZeroRemove
                               onChange={(q) => onUpdateQty(item.key, q)}
                             />
                             <span className="font-cinzel text-sm font-semibold tabular-nums text-fg-brand">
-                              {item.price != null
-                                ? `₹${(item.price * item.quantity).toLocaleString("en-IN")}`
-                                : "Price TBA"}
+                              {rupees(PRODUCT.price * item.quantity)}
                             </span>
                           </div>
                         </div>
@@ -1420,33 +708,11 @@ function CartDrawer({
 
         {items.length > 0 && (
           <div className="border-t border-white/[0.08] bg-[#120a09] px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center justify-between font-jakarta text-zinc-300">
-                <span>Subtotal</span>
-                <span className="tabular-nums">
-                  {hasUnknownPrice
-                    ? "Price TBA"
-                    : `₹${subtotal.toLocaleString("en-IN")}`}
-                </span>
-              </div>
-              {!hasUnknownPrice && comboDiscount > 0 && (
-                <div className="flex items-center justify-between font-jakarta text-xs text-emerald-300">
-                  <span>Combo bundle savings</span>
-                  <span className="tabular-nums">
-                    -₹{comboDiscount.toLocaleString("en-IN")}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5">
-                <span className="font-cinzel text-base text-[#faf2e1]">
-                  Total
-                </span>
-                <span className="font-cinzel text-xl font-semibold tabular-nums text-fg-brand">
-                  {hasUnknownPrice
-                    ? "Price TBA"
-                    : `₹${total.toLocaleString("en-IN")}`}
-                </span>
-              </div>
+            <div className="flex items-center justify-between">
+              <span className="font-cinzel text-base text-[#faf2e1]">Total</span>
+              <span className="font-cinzel text-xl font-semibold tabular-nums text-fg-brand">
+                {rupees(PRODUCT.price * totalCount)}
+              </span>
             </div>
 
             <m.button
@@ -1470,7 +736,7 @@ function CartDrawer({
               ) : (
                 <>
                   <Lock size={13} />
-                  Checkout disabled · Price TBA
+                  Checkout opens soon
                 </>
               )}
             </m.button>
@@ -1667,7 +933,7 @@ function OrdersDrawer({
                   No orders yet
                 </p>
                 <p className="max-w-[28ch] font-jakarta text-xs leading-relaxed text-zinc-400">
-                  Your jacket orders will appear here once you place an order.
+                  Your zipper orders will appear here once you place one.
                 </p>
               </m.div>
             )}
@@ -1760,14 +1026,11 @@ function OrdersDrawer({
 export function MerchandiseExperience() {
   const { user } = useAuth();
 
-  const [modalProduct, setModalProduct] = useState<MerchProduct | null>(null);
-  const [modalIndex, setModalIndex] = useState(0);
-  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>(
-    {},
-  );
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
-  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+  const [size, setSize] = useState("M");
+  const [qty, setQty] = useState(1);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [chapter, setChapter] = useState<Chapter>("order");
+  const chaptersRef = useRef<HTMLDivElement>(null);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartHydrated, setCartHydrated] = useState(false);
@@ -1783,10 +1046,9 @@ export function MerchandiseExperience() {
     null,
   );
   const noticeTimerRef = useRef<number | null>(null);
-  const addedTimerRef = useRef<number | null>(null);
   const noticeIdRef = useRef(0);
 
-  const overlayOpen = modalProduct !== null || ordersOpen || cartOpen;
+  const overlayOpen = ordersOpen || cartOpen;
 
   /* Hydrate & persist cart safely after mount */
   useEffect(() => {
@@ -1819,17 +1081,10 @@ export function MerchandiseExperience() {
   useEffect(
     () => () => {
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
     },
     [],
   );
 
-  const openProduct = (product: MerchProduct) => {
-    if (product.images.length === 0) return;
-    setModalIndex(0);
-    setModalProduct(product);
-  };
-  const closeModal = useCallback(() => setModalProduct(null), []);
   const closeOrders = useCallback(() => setOrdersOpen(false), []);
   const closeCart = useCallback(() => setCartOpen(false), []);
 
@@ -1861,18 +1116,15 @@ export function MerchandiseExperience() {
       if (data && Array.isArray(data.orders)) {
         setOrders(
           data.orders.map((o) => {
-            const product = PRODUCTS.find((p) => p.type === o.item?.type);
+            const isZipper = o.item?.type === PRODUCT.type;
             const qty = o.item?.quantity ?? 1;
             return {
               id: o.id,
-              title: product?.title ?? "Technika Merch",
+              title: isZipper ? PRODUCT.title : "Technika merch",
               status: o.paymentStatus,
               payment_url: o.paymentUrl,
               size: o.item?.size,
-              amount:
-                product && product.price != null
-                  ? product.price * qty
-                  : undefined,
+              amount: isZipper ? PRODUCT.price * qty : undefined,
               quantity: qty,
             };
           }),
@@ -1894,57 +1146,19 @@ export function MerchandiseExperience() {
     void fetchOrders();
   };
 
-  const resolveItemSelection = useCallback(
-    (p: MerchProduct) => {
-      const qty = quantities[p.id] || 1;
-      const size =
-        p.type === "combo"
-          ? `Jacket: ${selectedSizes[`${p.id}_jacket`] || "M"}, T-Shirt: ${selectedSizes[`${p.id}_tshirt`] || "M"}`
-          : selectedSizes[p.id] || "M";
-      return { size, qty };
-    },
-    [quantities, selectedSizes],
-  );
-
-  const addToCart = useCallback(
-    (p: MerchProduct) => {
-      const { size, qty } = resolveItemSelection(p);
-      const key = `${p.id}::${size}`;
-
-      setCart((prev) => {
-        const idx = prev.findIndex((entry) => entry.key === key);
-        if (idx >= 0) {
-          return prev.map((entry, i) =>
-            i === idx
+  const addToCart = () => {
+    const key = `${PRODUCT.id}::${size}`;
+    setCart((prev) =>
+      prev.some((entry) => entry.key === key)
+        ? prev.map((entry) =>
+            entry.key === key
               ? { ...entry, quantity: Math.min(10, entry.quantity + qty) }
               : entry,
-          );
-        }
-        return [
-          ...prev,
-          {
-            key,
-            productId: p.id,
-            type: p.type,
-            title: p.title,
-            price: p.price,
-            size,
-            quantity: qty,
-            image: p.images[0]?.src,
-          },
-        ];
-      });
-
-      setRecentlyAddedId(p.id);
-      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
-      addedTimerRef.current = window.setTimeout(() => {
-        setRecentlyAddedId(null);
-      }, 1300);
-
-      showNotice(`Added ${p.title} (${size}) to cart.`);
-    },
-    [resolveItemSelection, showNotice],
-  );
+          )
+        : [...prev, { key, productId: PRODUCT.id, size, quantity: qty }],
+    );
+    showNotice(`Added to cart: ${qty} × size ${size}.`);
+  };
 
   const updateCartQty = useCallback(
     (key: string, qty: number) => {
@@ -1972,53 +1186,22 @@ export function MerchandiseExperience() {
     showNotice("Cart cleared.");
   }, [showNotice]);
 
-  const cartSummary = useMemo(() => {
-    const hasUnknownPrice = cart.some((item) => item.price == null);
-    const subtotal = cart.reduce(
-      (sum, item) => sum + (item.price ?? 0) * item.quantity,
-      0,
-    );
-    const jacketPrice =
-      PRODUCTS.find((p) => p.type === "jacket")?.price ?? null;
-    const teePrice = PRODUCTS.find((p) => p.type === "tee")?.price ?? null;
-    const comboPrice = PRODUCTS.find((p) => p.type === "combo")?.price ?? null;
-
-    const jacketCount = cart
-      .filter((i) => i.type === "jacket")
-      .reduce((s, i) => s + i.quantity, 0);
-    const teeCount = cart
-      .filter((i) => i.type === "tee")
-      .reduce((s, i) => s + i.quantity, 0);
-    const pairs = Math.min(jacketCount, teeCount);
-    const comboDiscount =
-      jacketPrice != null && teePrice != null && comboPrice != null
-        ? pairs * Math.max(0, jacketPrice + teePrice - comboPrice)
-        : 0;
-    return {
-      count: cart.reduce((s, i) => s + i.quantity, 0),
-      hasUnknownPrice,
-      subtotal,
-      comboDiscount,
-      total: Math.max(0, subtotal - comboDiscount),
-    };
-  }, [cart]);
+  const fit = SIZE_CHART.find((row) => row.size === size) ?? SIZE_CHART[1];
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleCheckout = async (
     itemsToBuy: CheckoutItem[],
     fromCart = false,
   ) => {
     if (!SALES_OPEN) {
-      showNotice("Checkout is currently disabled until pricing is announced.");
+      showNotice("Checkout isn’t open yet. Your cart is saved on this device.");
       return;
     }
     if (!user) {
       showNotice("Please sign in to complete your purchase.");
       return;
     }
-    const item = itemsToBuy[0];
-    if (!item) return;
-    const product = PRODUCTS.find((p) => p.id === item.productId);
-    if (!product) return;
+    if (itemsToBuy.length === 0) return;
 
     const paymentTab = window.open("about:blank", "_blank");
     const closePaymentTab = () => {
@@ -2032,11 +1215,11 @@ export function MerchandiseExperience() {
     const willUseNewTab = Boolean(paymentTab);
     showNotice(
       willUseNewTab
-        ? `Preparing your order for ${itemsToBuy.length > 1 ? `${itemsToBuy.length} items` : product.title}…`
+        ? "Preparing your order…"
         : "Popup blocked — continuing payment in this tab…",
     );
 
-    setCheckingOutId(fromCart ? "cart" : item.productId);
+    setCheckingOut(true);
 
     try {
       const headers = await getAuthHeaders();
@@ -2068,14 +1251,11 @@ export function MerchandiseExperience() {
         user.email?.split("@")[0] ||
         "Technika User";
 
-      const mappedItems = itemsToBuy.map((entry) => {
-        const prod = PRODUCTS.find((p) => p.id === entry.productId);
-        return {
-          type: prod?.type ?? "jacket",
-          quantity: Number(entry.quantity) || 1,
-          size: entry.size,
-        };
-      });
+      const mappedItems = itemsToBuy.map((entry) => ({
+        type: PRODUCT.type,
+        quantity: entry.quantity,
+        size: entry.size,
+      }));
 
       const payload = {
         name: profile.full_name?.trim() || fallbackName,
@@ -2141,7 +1321,7 @@ export function MerchandiseExperience() {
       console.error("Booking error:", err);
       showNotice("Unable to start your order right now. Please try again.");
     } finally {
-      setCheckingOutId(null);
+      setCheckingOut(false);
     }
   };
 
@@ -2178,10 +1358,27 @@ export function MerchandiseExperience() {
     }
   };
 
-  const buy = (p: MerchProduct) => {
-    const { size, qty } = resolveItemSelection(p);
-    void handleCheckout([{ productId: p.id, size, quantity: qty }]);
-  };
+  const buyNow = () =>
+    void handleCheckout([{ productId: PRODUCT.id, size, quantity: qty }]);
+
+  /* The chapter crossing the middle of the screen poses the zipper */
+  useEffect(() => {
+    const host = chaptersRef.current;
+    if (!host) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting)
+            setChapter((entry.target as HTMLElement).dataset.chapter as Chapter);
+        }
+      },
+      { rootMargin: "-50% 0px -50% 0px" },
+    );
+    host
+      .querySelectorAll("[data-chapter]")
+      .forEach((section) => io.observe(section));
+    return () => io.disconnect();
+  }, []);
 
   /* Escape closes the top-most overlay */
   useEffect(() => {
@@ -2189,38 +1386,24 @@ export function MerchandiseExperience() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (ordersOpen) closeOrders();
-      else if (cartOpen) closeCart();
-      else closeModal();
+      else closeCart();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [overlayOpen, ordersOpen, cartOpen, closeOrders, closeCart, closeModal]);
+  }, [overlayOpen, ordersOpen, closeOrders, closeCart]);
 
-  /* Page scroll lock while an overlay is open */
+  /* Page scroll lock. Only <html> is clipped: fixing or clipping <body> would
+     detach the sticky stage and make it jump behind the drawer. */
   useEffect(() => {
     if (!overlayOpen) return;
-    const body = document.body;
     const docEl = document.documentElement;
-    const scrollY = window.scrollY || window.pageYOffset;
-    const prev = {
-      overflow: body.style.overflow,
-      position: body.style.position,
-      top: body.style.top,
-      width: body.style.width,
-      html: docEl.style.overflow,
-    };
-    body.style.overflow = "hidden";
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.width = "100%";
+    const lenis = (window as unknown as { lenis?: Lenis }).lenis;
+    const prev = docEl.style.overflow;
     docEl.style.overflow = "hidden";
+    lenis?.stop();
     return () => {
-      docEl.style.overflow = prev.html || "";
-      body.style.overflow = prev.overflow || "";
-      body.style.position = prev.position || "";
-      body.style.top = prev.top || "";
-      body.style.width = prev.width || "";
-      window.scrollTo(0, scrollY);
+      docEl.style.overflow = prev;
+      lenis?.start();
     };
   }, [overlayOpen]);
 
@@ -2242,112 +1425,171 @@ export function MerchandiseExperience() {
       <MotionConfig reducedMotion="user">
         <div
           className="relative isolate min-h-screen overflow-x-clip bg-[#07050a] text-[#f4ebd6]"
-          style={{ "--gold": "var(--fg-brand, #d6a44a)" } as CSSProperties}
         >
           <MerchBackdrop frozen={overlayOpen} />
 
-          <div className="relative z-10 mx-auto max-w-4xl px-5 pb-40 pt-32 sm:px-8 sm:pb-52 sm:pt-36">
-            {/* Compact header so the 3 products appear first */}
-            <header className="mb-8 flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-4">
-                <TechnikaCrestLogo />
-                <div>
-                  <h1 className="font-cinzel text-2xl font-medium leading-tight text-[#f7f2e7] sm:text-3xl">
-                    Official Merchandise
-                  </h1>
-                  <p className="mt-0.5 font-jakarta text-xs text-zinc-300/85 sm:text-sm">
-                    Pick your fit and pack your cart — pricing will be revealed
-                    shortly.
-                  </p>
-                </div>
+          <div
+            ref={chaptersRef}
+            className="relative z-10 mx-auto grid max-w-7xl px-5 pb-24 pt-20 sm:px-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-x-16 lg:pb-0 lg:pt-0"
+          >
+            <div className="h-[46svh] min-h-[330px] lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1 lg:h-screen lg:pt-[72px]">
+              <div className="relative h-full">
+                <ZipTrack target={chaptersRef} />
+                <ZipperStage chapter={chapter} paused={overlayOpen} />
               </div>
+            </div>
 
-              {user && (
-                <div className="flex items-center gap-2.5 self-start sm:self-center">
-                  <m.button
-                    type="button"
-                    onClick={openOrders}
-                    whileTap={{ scale: 0.96 }}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 font-jakarta text-xs font-semibold uppercase tracking-[0.14em] text-[#eadbc0] transition-colors hover:border-brand-border hover:text-fg-brand"
-                  >
-                    <ScrollText size={14} />
-                    My orders
-                    {orders.length > 0 && (
-                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] tabular-nums text-fg-brand">
-                        {orders.length}
-                      </span>
-                    )}
-                  </m.button>
-                </div>
-              )}
-            </header>
-
-            <BrowserNotice />
-
-            {/* Equal 3-column grid for all 3 buyable products */}
-            <section
-              aria-label="Official merchandise catalogue"
-              className="w-full"
-            >
-              {PRODUCTS.map((p, i) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  priority={i === 0}
-                  sizes={selectedSizes}
-                  setSize={(key, value) =>
-                    setSelectedSizes((s) => ({ ...s, [key]: value }))
-                  }
-                  qty={quantities[p.id] || 1}
-                  setQty={(n) =>
-                    setQuantities((q) => ({
-                      ...q,
-                      [p.id]: Math.max(1, Math.min(5, n)),
-                    }))
-                  }
-                  busy={checkingOutId === p.id}
-                  justAdded={recentlyAddedId === p.id}
-                  onAddToCart={() => addToCart(p)}
-                  onBuy={() => buy(p)}
-                  onOpen={() => openProduct(p)}
-                />
-              ))}
-            </section>
-          </div>
-
-          {/* Product gallery */}
-          <AnimatePresence>
-            {modalProduct && (
-              <GalleryDialog
-                key="gallery"
-                product={modalProduct}
-                index={modalIndex}
-                setIndex={setModalIndex}
-                size={selectedSizes[modalProduct.id] || "M"}
-                onSizeChange={(s) =>
-                  setSelectedSizes((prev) => ({
-                    ...prev,
-                    [modalProduct.id]: s,
-                  }))
-                }
-                qty={quantities[modalProduct.id] || 1}
-                onQtyChange={(n) =>
-                  setQuantities((prev) => ({
-                    ...prev,
-                    [modalProduct.id]: Math.max(1, Math.min(5, n)),
-                  }))
-                }
-                busy={checkingOutId === modalProduct.id}
-                justAdded={recentlyAddedId === modalProduct.id}
-                onAddToCart={() => addToCart(modalProduct)}
-                onBuy={() => {
-                  buy(modalProduct);
-                  closeModal();
+            <div className="relative lg:col-start-1 lg:row-start-1">
+              {/* keeps text clear of the backdrop's candles and snow */}
+              <div
+                aria-hidden="true"
+                className="absolute -inset-x-8 inset-y-0 -z-10 lg:-left-[50vw]"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(90deg, rgba(7,5,10,0.8) 72%, transparent)",
+                  maskImage:
+                    "linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent)",
                 }}
-                onClose={closeModal}
               />
-            )}
-          </AnimatePresence>
+              <section
+                data-chapter="order"
+                aria-label="Order the Technika Zipper"
+                className="flex flex-col justify-center pb-12 pt-6 lg:min-h-screen lg:pb-10 lg:pt-28"
+              >
+                <BrowserNotice />
+                <m.div variants={stagger} initial="hidden" animate="show">
+                  <m.h1
+                    variants={rise}
+                    className="font-harryp text-6xl leading-[0.95] text-fg-brand [text-shadow:0_0_34px_color-mix(in_srgb,var(--brand)_45%,transparent)] sm:text-7xl xl:text-8xl"
+                  >
+                    {PRODUCT.title}
+                  </m.h1>
+                  <m.p
+                    variants={rise}
+                    className="mt-4 max-w-[32ch] font-serif text-xl italic leading-snug text-[#eadbc0] sm:text-2xl"
+                  >
+                    The official Technika ’27 jacket. Crest on the chest, BIT
+                    Mesra across the back.
+                  </m.p>
+                  <m.p
+                    variants={rise}
+                    className="mt-6 font-cinzel text-4xl font-semibold tabular-nums text-[#faf2e1]"
+                  >
+                    {rupees(PRODUCT.price)}
+                  </m.p>
+
+                  <m.div variants={rise} className="mt-7 max-w-md">
+                    <p className="mb-3 font-jakarta text-sm font-semibold text-[#faf2e1]">
+                      Size
+                    </p>
+                    <SizeChips value={size} onChange={setSize} />
+                    <p
+                      aria-live="polite"
+                      className="mt-3 font-jakarta text-sm tabular-nums text-[#d9c9a3]"
+                    >
+                      {fit.chest}″ chest, {fit.length}″ length, {fit.sleeve}″
+                      sleeve
+                    </p>
+                  </m.div>
+
+                  <m.div
+                    variants={rise}
+                    className="mt-7 flex max-w-md items-center gap-3"
+                  >
+                    <QtyStepper label="Quantity" value={qty} onChange={setQty} />
+                    <m.button
+                      type="button"
+                      onClick={addToCart}
+                      whileTap={{ scale: 0.97 }}
+                      className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 font-jakarta text-sm font-semibold text-brand-on shadow-glow-brand transition-colors hover:bg-brand-hover"
+                    >
+                      <ShoppingBag size={16} />
+                      Add to cart
+                    </m.button>
+                  </m.div>
+
+                  <m.div variants={rise} className="mt-4 max-w-md">
+                    {SALES_OPEN ? (
+                      <button
+                        type="button"
+                        disabled={checkingOut}
+                        onClick={buyNow}
+                        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-black/40 font-jakarta text-sm font-semibold text-[#faf2e1] transition-colors hover:border-brand hover:text-fg-brand disabled:opacity-50"
+                      >
+                        {checkingOut ? "Preparing order…" : "Buy now"}
+                        <ArrowUpRight size={16} />
+                      </button>
+                    ) : (
+                      <p className="font-jakarta text-sm leading-relaxed text-[#d9c9a3]">
+                        Checkout opens soon. Your cart stays saved on this
+                        device.
+                      </p>
+                    )}
+                    {user && (
+                      <button
+                        type="button"
+                        onClick={openOrders}
+                        className="mt-3 inline-flex min-h-9 items-center gap-2 font-jakarta text-sm font-semibold text-fg-brand underline-offset-4 hover:underline"
+                      >
+                        <ScrollText size={15} />
+                        My orders
+                      </button>
+                    )}
+                  </m.div>
+                </m.div>
+              </section>
+
+              <Detail
+                chapter="crest"
+                title="Crest on the chest"
+                image={{
+                  src: "/images/merch_front.png",
+                  alt: "Technika ’27 crest printed on the chest",
+                  className: "origin-[62%_28%] scale-[2.4]",
+                }}
+              >
+                The Technika ’27 seal, printed in white over the heart: an atom
+                inside a gear, framed by laurels.
+              </Detail>
+
+              <Detail
+                chapter="back"
+                title="Campus on your back"
+                image={{
+                  src: "/images/merch_back.png",
+                  alt: "BIT Mesra campus print across the back",
+                  className: "scale-110",
+                }}
+              >
+                BIT Mesra in tall block letters, with the institute building below and
+                a red ribbon running through the letters.
+              </Detail>
+
+              <section
+                data-chapter="fit"
+                className="flex flex-col justify-center py-12 lg:min-h-screen lg:py-24"
+              >
+                <h2 className="font-harryp text-5xl leading-none text-fg-brand sm:text-6xl">
+                  Find your fit
+                </h2>
+                <p className="mt-4 font-serif text-xl text-[#eadbc0]">
+                  All measurements in inches.
+                </p>
+                <SizeTable selected={size} />
+                <div className="mt-7 max-w-md">
+                  <SizeChips value={size} onChange={setSize} name="fit-size" />
+                  <button
+                    type="button"
+                    onClick={addToCart}
+                    className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 font-jakarta text-sm font-semibold text-brand-on shadow-glow-brand transition-colors hover:bg-brand-hover"
+                  >
+                    <ShoppingBag size={16} />
+                    Add size {size} to cart
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
 
           {/* Shopping cart drawer */}
           <AnimatePresence>
@@ -2355,11 +1597,7 @@ export function MerchandiseExperience() {
               <CartDrawer
                 key="cart"
                 items={cart}
-                subtotal={cartSummary.subtotal}
-                comboDiscount={cartSummary.comboDiscount}
-                total={cartSummary.total}
-                hasUnknownPrice={cartSummary.hasUnknownPrice}
-                busy={checkingOutId === "cart"}
+                busy={checkingOut}
                 onClose={closeCart}
                 onUpdateQty={updateCartQty}
                 onRemove={removeFromCart}
@@ -2410,15 +1648,15 @@ export function MerchandiseExperience() {
                   onClick={() => setCartOpen(true)}
                   whileHover={{ y: -1, scale: 1.02 }}
                   whileTap={{ scale: 0.95 }}
-                  aria-label={`Open shopping cart${cartSummary.count > 0 ? ` (${cartSummary.count} items)` : ""}`}
+                  aria-label={`Open shopping cart${cartCount > 0 ? ` (${cartCount} items)` : ""}`}
                   className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-brand-border/85 bg-[#140d09]/95 px-4 py-2.5 font-jakarta text-xs font-semibold uppercase tracking-[0.14em] text-[#faf2e1] shadow-[0_14px_38px_-10px_rgba(0,0,0,0.9),0_0_20px_-10px_var(--brand)] backdrop-blur-md transition-colors hover:border-brand hover:bg-[#1e130d]"
                 >
                   <ShoppingBag size={15} className="text-fg-brand" />
                   <span>Cart</span>
                   <AnimatePresence>
-                    {cartSummary.count > 0 && (
+                    {cartCount > 0 && (
                       <m.span
-                        key={cartSummary.count}
+                        key={cartCount}
                         initial={{ scale: 0.4, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0.4, opacity: 0 }}
@@ -2429,7 +1667,7 @@ export function MerchandiseExperience() {
                         }}
                         className="grid min-w-5 place-items-center rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-brand-on"
                       >
-                        {cartSummary.count}
+                        {cartCount}
                       </m.span>
                     )}
                   </AnimatePresence>
