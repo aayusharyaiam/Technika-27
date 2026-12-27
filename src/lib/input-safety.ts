@@ -21,7 +21,7 @@ export const INPUT_LIMITS = {
   phone: 16,
   /** bcrypt (Supabase Auth) only uses the first 72 bytes of a password. */
   passwordBytes: 72,
-  passwordMin: 12,
+  passwordMin: 8,
   message: 2000,
   search: 80,
   short: 100,
@@ -117,7 +117,7 @@ export function utf8Length(value: string): number {
 
 export type PasswordProblem = "short" | "long" | "weak" | null;
 
-/** 12+ characters, at most 72 bytes, at least one letter and one digit. */
+/** 8+ characters, at most 72 bytes, at least one letter and one digit. */
 export function checkNewPassword(password: string): PasswordProblem {
   if (password.length < INPUT_LIMITS.passwordMin) return "short";
   if (utf8Length(password) > INPUT_LIMITS.passwordBytes) return "long";

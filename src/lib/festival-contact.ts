@@ -8,9 +8,6 @@ export const festivalContact = {
   supportPhone: "+91 92562 80731",
   supportPhoneHref: "tel:+919256280731",
 
-  merchantName: "Pratyush Kamal",
-  merchantEmail: "pratyushjha0001@gmail.com",
-
   eventleadName: "Kanishk Jain",
   eventleadPhone: "+91 91259 23638",
   eventleadPhoneHref: "tel:+919125923638",

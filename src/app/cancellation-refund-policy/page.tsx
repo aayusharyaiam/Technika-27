@@ -14,8 +14,6 @@ export default function CancellationRefundPolicyPage() {
           <p>Technika ’27 · BIT Patna</p>
         </header>
         <article className="legal-card parchment-sheet">
-          <p>The Razorpay merchant for Technika ’27 is <strong>{festivalContact.merchantName}</strong>.</p>
-
           <h2>Completed registrations</h2>
           <p>Completed registrations are <strong>non-refundable</strong>, including if you cancel or cannot attend.</p>
 

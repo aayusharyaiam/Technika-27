@@ -46,6 +46,7 @@ For rollout, apply backend migrations `007_event_registrations.sql` and `008_opt
 - The callback handles email confirmation and password recovery through a PKCE code or a token hash. It synchronizes the member profile after verification. Password recovery is restricted to `/reset-password` and signs the user out after the change.
 - The Sorting Hat flow lives in the registration and sign-in experience. `/sorting` redirects to `/register`. The app reads the assigned house from `profiles.house`, with legacy Auth metadata as a fallback.
 - Account features expect a Supabase `profiles` table with the member’s ID, name, college, phone, house, and BIT student flag. The contact form writes to `contact_submissions` through the Supabase browser client. Configure row-level policies in Supabase for the required profile operations and contact inserts.
+- New passwords must contain at least 8 characters, include a letter and a number, and be no more than 72 bytes.
 
 ## Content and assets
 

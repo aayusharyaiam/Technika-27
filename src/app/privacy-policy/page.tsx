@@ -24,7 +24,7 @@ export default function PrivacyPolicyPage() {
           </p>
         </section>
         <article className="legal-card parchment-sheet">
-          <p className="legal-updated">Last updated: December 11, 2026</p>
+          <p className="legal-updated">Last updated: December 27, 2026</p>
 
           <h2>Introduction</h2>
           <p>
@@ -119,7 +119,6 @@ export default function PrivacyPolicyPage() {
           </ul>
 
           <p>
-            The Razorpay merchant for Technika ’27 is <strong>{festivalContact.merchantName}</strong>.
             We use payment references to verify transactions and respond to payment enquiries.
           </p>
 
