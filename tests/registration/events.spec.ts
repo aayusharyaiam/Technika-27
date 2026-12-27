@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const events = {
   hackathon: "Hackathon",
+  "competitive-programming": "Competitive Programming",
   poetry: "Poetry",
   "wall-painting": "Wall Painting",
   "pencil-sketching": "Pencil Sketching",
@@ -10,6 +11,7 @@ const events = {
 type Slug = keyof typeof events;
 const teams = {
   hackathon: { min: 2, max: 4 },
+  "competitive-programming": { min: 2, max: 2, solo: true },
   "wall-painting": { min: 2, max: 30, solo: true },
   "art-attack": { min: 2, max: 30, solo: true },
 };
@@ -55,7 +57,7 @@ async function signIn(page: Page, access: "all" | "solo" | null, fees: Partial<R
     if (path === "/rest/v1/profiles") return route.fulfill({ json: [{ ...contact, house: "gryffindor" }] });
     if (path === "/event/registration-status") {
       expect(request.headers().authorization).toBe(`Bearer ${token}`);
-      return route.fulfill({ json: { access, fees, teams, events: statuses } });
+      return route.fulfill({ json: { access, fees, teamFees: { "competitive-programming": 299 }, teams, events: statuses } });
     }
     const match = path.match(/^\/event\/([^/]+)\/register$/);
     if (match) {
@@ -92,7 +94,7 @@ async function fillMember(page: Page, name: string) {
   await member.getByLabel("College").fill(contact.college);
 }
 
-test("the map links to the Hackathon card and all five events offer sign-in", async ({ page }) => {
+test("the map links to the Hackathon card and events offer sign-in", async ({ page }) => {
   await page.goto("/marauders-map");
   // Keyboard, not click: the page can still shift while it loads, so a mouse press and release may miss the link.
   await page.getByRole("link", { name: "Hackathon registration", exact: true }).press("Enter");
@@ -100,6 +102,46 @@ test("the map links to the Hackathon card and all five events offer sign-in", as
   await expect(page.locator("article#hackathon")).toBeInViewport();
   await expect(page.locator('a[href*="unstop.com"]')).toHaveCount(0);
   for (const slug of Object.keys(events) as Slug[]) await expectAction(page, slug, "Sign in to register", "link");
+});
+
+test("Competitive Programming offers solo entry even when the API advertises a team fee", async ({ page }) => {
+  const submissions = await signIn(page, "solo", { "competitive-programming": 0 });
+  await page.goto("/events");
+  const card = page.locator("article#competitive-programming");
+  await expect(card.getByText("Solo", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Register free: Competitive Programming", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Team ·/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Read brief for Competitive Programming", exact: true }).click();
+  const brief = page.getByRole("dialog");
+  await expect(brief.getByText("Solo", { exact: true })).toBeVisible();
+  await expect(brief.getByRole("button", { name: /^Team ·/ })).toHaveCount(0);
+  await brief.getByRole("button", { name: "Register free: Competitive Programming", exact: true }).click();
+  await expect(brief.getByRole("status")).toHaveText("Registered");
+  expect(submissions).toEqual([{ slug: "competitive-programming", body: expect.objectContaining({
+    entry: "solo", name: contact.full_name,
+  }) }]);
+});
+
+test("paid Hackathon teams open Eventrr checkout and can resume pending payment", async ({ page }) => {
+  const submissions = await signIn(page, null, { hackathon: 499 });
+  await page.goto("/events");
+  await expectAction(page, "hackathon", "Register · ₹499");
+  await page.getByRole("button", { name: "Register · ₹499: Hackathon", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Register for Hackathon" });
+  await expect(form.getByText("Team of 2–4, including you.")).toBeVisible();
+  await fillMember(page, "Member 2");
+  await form.getByRole("button", { name: "Pay ₹499", exact: true }).click();
+  await expect(page).toHaveURL(checkout);
+  await page.goto("/events");
+  await expectAction(page, "hackathon", "Complete payment");
+  await page.getByRole("button", { name: "Complete payment: Hackathon", exact: true }).click();
+  await expect(page).toHaveURL(checkout);
+  expect(submissions).toEqual([
+    { slug: "hackathon", body: expect.objectContaining({
+      entry: "team", members: [expect.objectContaining({ name: "Mira Finch" })],
+    }) },
+    { slug: "hackathon", body: {} },
+  ]);
 });
 
 test("BIT Patna students can register a Hackathon team for free", async ({ page }) => {
