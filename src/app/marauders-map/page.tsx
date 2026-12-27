@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { createPageMetadata } from "@/lib/seo";
+import { hackathonRegistrationUrl } from "@/lib/marauders-map";
 import { BreadcrumbsSchema } from "@/components/structured-data";
 import { BackLink, SoonBadge } from "@/components/coming-soon";
 import { Eyebrow } from "@/components/ornaments";
@@ -28,7 +30,10 @@ export default function MaraudersMapPage() {
             is being charted. Mischief managed — soon.
           </p>
           <SoonBadge>Map revealing soon</SoonBadge>
-          <BackLink />
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-4">
+            <Link href={hackathonRegistrationUrl} className="button button-gold">Hackathon registration</Link>
+            <BackLink />
+          </div>
         </Reveal>
       </div>
     </div>
