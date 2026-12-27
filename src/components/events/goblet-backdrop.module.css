@@ -98,6 +98,9 @@
   width: 200%;
   height: 62.96%;
   pointer-events: none;
+  /* Sparks and wisps die out here, so the fire never reaches the text or nav above. */
+  -webkit-mask-image: linear-gradient(transparent 24%, #000 36%);
+  mask-image: linear-gradient(transparent 24%, #000 36%);
 }
 
 .ring {
