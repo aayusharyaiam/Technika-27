@@ -30,7 +30,7 @@ For a production preview, run `npm run build` followed by `npm start`.
 | `/register`, `/login`, `/reset-password` | Account creation, sign-in, and password recovery |
 | `/dashboard`, `/common-room` | Verified member dashboard and 3D common room |
 
-The Events page lists 34 competitions across Technical, Cultural, and Fun & Esports categories. Cultural events include an Art discipline, and Fun events can be filtered by Esports or Arena. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
+The Events page lists 33 competitions in four collapsible sections: Technical, Cultural, Fun & Arena, and E-Gaming. Cultural events include an Art discipline, and the E-Gaming section holds BGMI Blitz, Legacy of Valor, and Battle for Booyah. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
 
 Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free. BIT Patna students receive their festival passes offline through the college. Confirmed registrations appear in the Dashboard and Common Room profile.
 

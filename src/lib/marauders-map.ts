@@ -134,7 +134,6 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "bgmi-blitz", name: "BGMI Blitz", category: "fun", status: "established", description: "Team-based BGMI competition.", venueId: "forbidden-grounds" },
   { id: "battle-for-booyah", name: "Battle for Booyah", category: "fun", status: "established", description: "Battle-royale survival competition.", venueId: "forbidden-grounds" },
   { id: "legacy-of-valor", name: "Legacy of Valor", category: "fun", status: "established", description: "Team-based competitive gaming.", venueId: "forbidden-grounds" },
-  { id: "e-gaming", name: "E-Gaming", category: "fun", status: "established", description: "Multi-title LAN gaming clash.", venueId: "forbidden-grounds" },
   { id: "creator-war", name: "Creator War", category: "fun", status: "established", description: "Short-form content competition around a common theme.", venueId: "forbidden-grounds" },
   { id: "campus-quest", name: "Campus Quest", category: "fun", status: "established", description: "QR-based campus challenge for BIT Patna students only.", venueId: "forbidden-grounds" },
   // Fun & E-sports — proposed
