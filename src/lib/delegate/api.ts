@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabase } from "@/lib/supabase/client";
+import { politeFetch } from "@/lib/request-cache";
 import { delegateConfig } from "./config";
 import {
   EMPTY_USER_STATUS,
@@ -119,7 +120,7 @@ async function request(path: string, options: RequestOptions = {}): Promise<ApiR
 
   const timeout = withTimeout(signal);
   try {
-    const resp = await fetch(`${delegateConfig.apiBaseUrl}${path}`, {
+    const resp = await politeFetch(`${delegateConfig.apiBaseUrl}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${identity.token}`,

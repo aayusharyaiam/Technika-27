@@ -11,6 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import Image from "next/image";
 import { useReducedMotion } from "motion/react";
 import {
   createFlameEngine,
@@ -98,66 +99,13 @@ export function FlameProvider({
 }
 
 /* ──────────────────────────────────────────────────────────────────
-   Goblet geometry (viewBox 280 x 540). The cup follows the film prop:
-   a wide ogive bowl, a short neck, a Gothic knop with pointed-arch niches
-   and pinnacles, a bronze stem, and a lobed petal foot on a stone plinth.
+   The goblet: a gnarled wooden cup carved with a Gothic arcade, on a trunk
+   stem and spreading roots. Pre-rendered from scripts/goblet, so the detail
+   costs nothing per frame. Only the flame and its light are live.
+   All layers share one 280 x 540 frame.
    ────────────────────────────────────────────────────────────────── */
 
-const BOWL =
-  "M62 215 C60 272 90 320 121 337 L121 342 L159 342 L159 337 C190 320 220 272 218 215 A78 15 0 0 1 62 215 Z";
-const NECK_CAP =
-  "M113 340 H167 Q170 340 170 343 V350 Q170 353 167 353 H113 Q110 353 110 350 V343 Q110 340 113 340 Z";
-const KNOP = "M104 352 H176 L181 364 V408 L176 420 H104 L99 408 V364 Z";
-const PINNACLES =
-  "M99 366 L104 334 L109 352 Z M117 354 L121 340 L125 352 Z M155 352 L159 340 L163 354 Z M171 352 L176 334 L181 366 Z";
-const COLLAR = "M96 420 H184 Q187 425 184 430 H96 Q93 425 96 420 Z";
-const STEM = "M121 430 H159 L162 450 H118 Z";
-const NICHES = [108, 132, 156].map(
-  (x) =>
-    `M${x} 406 V380 Q${x} 369 ${x + 8} 364 Q${x + 16} 369 ${x + 16} 380 V406 Z`,
-);
-
-/** An ellipse whose edge scallops into petals. */
-function lobedEllipse(
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  lobes: number,
-  depth: number,
-): string {
-  const n = 96;
-  let d = "";
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const k = 1 + depth * Math.cos(a * lobes);
-    const x = cx + Math.cos(a) * rx * k;
-    const y = cy + Math.sin(a) * ry * k;
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)} `;
-  }
-  return `${d}Z`;
-}
-
-const FOOT_TIERS = [
-  { cy: 478, rx: 90, ry: 13, th: 10, lobes: 10, depth: 0.065 },
-  { cy: 463, rx: 66, ry: 10, th: 8, lobes: 10, depth: 0.06 },
-  { cy: 452, rx: 46, ry: 8, th: 6, lobes: 10, depth: 0.05 },
-].map((t) => ({
-  ...t,
-  top: lobedEllipse(140, t.cy, t.rx, t.ry, t.lobes, t.depth),
-  sides: Array.from({ length: Math.ceil(t.th / 1.5) + 1 }, (_, k) =>
-    lobedEllipse(
-      140,
-      t.cy + Math.min(t.th, k * 1.5),
-      t.rx,
-      t.ry,
-      t.lobes,
-      t.depth,
-    ),
-  ).reverse(),
-}));
-
-const PLINTH_SIDE = "M28 498 V516 A112 16 0 0 0 252 516 V498 Z";
+const GOBLET_ART = { width: 672, height: 1296, unoptimized: true, draggable: false } as const;
 
 export function GobletChalice({
   compact = false,
@@ -212,8 +160,8 @@ export function GobletChalice({
       aria-hidden="true"
       className={`${styles.chalice} ${compact ? styles.chaliceCompact : ""}`}
     >
-      <div className={styles.halo} />
-      <div className={styles.floor} />
+      <div className={styles.halo} data-flicker />
+      <div className={styles.floor} data-flicker />
 
       {/* Age Line, far half. Plain strokes (no SVG filter) so it can pulse cheaply. */}
       <svg
@@ -242,41 +190,12 @@ export function GobletChalice({
         </g>
       </svg>
 
-      {/* Static art, back: the far rim and the cup's interior. Never repainted. */}
-      <svg
-        className={`${styles.layer} ${styles.art}`}
-        viewBox="0 0 280 540"
-        fill="none"
-      >
-        <defs>
-          <linearGradient
-            id={`${id}-rim`}
-            x1="62"
-            y1="0"
-            x2="218"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#23251c" />
-            <stop offset="0.3" stopColor="#6a6b58" />
-            <stop offset="0.62" stopColor="#7d7e69" />
-            <stop offset="1" stopColor="#1f2018" />
-          </linearGradient>
-        </defs>
-        <ellipse
-          cx="140"
-          cy="215"
-          rx="78"
-          ry="15"
-          fill={ref("rim")}
-          stroke="#0c0d09"
-          strokeWidth="1.2"
-        />
-        <ellipse cx="140" cy="215" rx="71" ry="12.2" fill="#04060a" />
-      </svg>
+      {/* Far wall of the cup, behind the flame. */}
+      <Image {...GOBLET_ART} alt="" src="/goblet/goblet-inside.webp" priority className={`${styles.layer} ${styles.art}`} />
 
       {/* Dynamic, back: the flame's light filling the cup. */}
       <svg
+        data-flicker
         className={`${styles.layer} ${styles.glow}`}
         viewBox="0 0 280 540"
         fill="none"
@@ -293,422 +212,9 @@ export function GobletChalice({
 
       <canvas ref={canvasRef} className={styles.flame} />
 
-      {/* Static art, front: everything below the lip. Filters here run once. */}
-      <svg
-        className={`${styles.layer} ${styles.art}`}
-        viewBox="0 0 280 540"
-        fill="none"
-      >
-        <defs>
-          {/* Pitted, weathered cast stone for the bowl. */}
-          <filter
-            id={`${id}-stone`}
-            x="0"
-            y="0"
-            width="100%"
-            height="100%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.05"
-              numOctaves="2"
-              seed="3"
-              result="warp"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="warp"
-              scale="3.5"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="rough"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.9"
-              numOctaves="4"
-              seed="7"
-              result="pits"
-            />
-            <feDiffuseLighting
-              in="pits"
-              surfaceScale="1.9"
-              diffuseConstant="1.05"
-              lightingColor="#f2eee2"
-              result="lit"
-            >
-              <feDistantLight azimuth="235" elevation="50" />
-            </feDiffuseLighting>
-            <feComposite
-              in="rough"
-              in2="lit"
-              operator="arithmetic"
-              k1="1.0"
-              k2="0"
-              k3="0"
-              k4="0"
-              result="shaded"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.018 0.03"
-              numOctaves="3"
-              seed="11"
-              result="mott"
-            />
-            <feColorMatrix
-              in="mott"
-              type="matrix"
-              values="0 0 0 0 0.09  0 0 0 0 0.11  0 0 0 0 0.06  0 0 0 -2.4 1.3"
-              result="blotch"
-            />
-            <feComposite
-              in="blotch"
-              in2="shaded"
-              operator="over"
-              result="patina"
-            />
-            <feComposite in="patina" in2="rough" operator="in" />
-          </filter>
-          {/* Warm tooled bronze for the knop, stem and foot. */}
-          <filter
-            id={`${id}-bronze`}
-            x="0"
-            y="0"
-            width="100%"
-            height="100%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.04"
-              numOctaves="2"
-              seed="9"
-              result="warp"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="warp"
-              scale="2.4"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="rough"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.42"
-              numOctaves="3"
-              seed="5"
-              result="pits"
-            />
-            <feDiffuseLighting
-              in="pits"
-              surfaceScale="1.5"
-              diffuseConstant="1.0"
-              lightingColor="#f4ead4"
-              result="lit"
-            >
-              <feDistantLight azimuth="235" elevation="52" />
-            </feDiffuseLighting>
-            <feComposite
-              in="rough"
-              in2="lit"
-              operator="arithmetic"
-              k1="1.0"
-              k2="0"
-              k3="0"
-              k4="0"
-              result="shaded"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.03 0.05"
-              numOctaves="3"
-              seed="17"
-              result="mott"
-            />
-            <feColorMatrix
-              in="mott"
-              type="matrix"
-              values="0 0 0 0 0.12  0 0 0 0 0.08  0 0 0 0 0.03  0 0 0 -2.2 1.2"
-              result="blotch"
-            />
-            <feComposite
-              in="blotch"
-              in2="shaded"
-              operator="over"
-              result="patina"
-            />
-            <feComposite in="patina" in2="rough" operator="in" />
-          </filter>
-          <filter
-            id={`${id}-granite`}
-            x="0"
-            y="0"
-            width="100%"
-            height="100%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.8"
-              numOctaves="3"
-              seed="3"
-              result="pits"
-            />
-            <feDiffuseLighting
-              in="pits"
-              surfaceScale="1.4"
-              diffuseConstant="1.0"
-              lightingColor="#dfe8f5"
-              result="lit"
-            >
-              <feDistantLight azimuth="235" elevation="55" />
-            </feDiffuseLighting>
-            <feComposite
-              in="SourceGraphic"
-              in2="lit"
-              operator="arithmetic"
-              k1="1.1"
-              k2="0"
-              k3="0"
-              k4="0"
-              result="shaded"
-            />
-            <feComposite in="shaded" in2="SourceAlpha" operator="in" />
-          </filter>
-          <filter
-            id={`${id}-soft`}
-            x="-30%"
-            y="-300%"
-            width="160%"
-            height="700%"
-          >
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-
-          <linearGradient
-            id={`${id}-bowl`}
-            x1="60"
-            y1="0"
-            x2="220"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#191a14" />
-            <stop offset="0.18" stopColor="#403f30" />
-            <stop offset="0.42" stopColor="#6f6a54" />
-            <stop offset="0.64" stopColor="#5b5744" />
-            <stop offset="0.86" stopColor="#2f2e22" />
-            <stop offset="1" stopColor="#11110b" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-bowl-fall`}
-            x1="0"
-            y1="215"
-            x2="0"
-            y2="342"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#000" stopOpacity="0" />
-            <stop offset="0.7" stopColor="#000" stopOpacity="0.25" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.6" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-bronze-h`}
-            x1="96"
-            y1="0"
-            x2="184"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#241a0e" />
-            <stop offset="0.3" stopColor="#74592f" />
-            <stop offset="0.55" stopColor="#5a4623" />
-            <stop offset="1" stopColor="#1a1208" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-foot`}
-            x1="50"
-            y1="0"
-            x2="230"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#21170b" />
-            <stop offset="0.35" stopColor="#6a5129" />
-            <stop offset="0.6" stopColor="#58441f" />
-            <stop offset="1" stopColor="#190f06" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-foot-side`}
-            x1="50"
-            y1="0"
-            x2="230"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#180f06" />
-            <stop offset="0.4" stopColor="#4b3819" />
-            <stop offset="1" stopColor="#120b04" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-plinth`}
-            x1="28"
-            y1="0"
-            x2="252"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#0e1119" />
-            <stop offset="0.4" stopColor="#2c3344" />
-            <stop offset="1" stopColor="#0a0c12" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-plinth-top`}
-            x1="0"
-            y1="482"
-            x2="0"
-            y2="514"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="#4a546b" />
-            <stop offset="1" stopColor="#1b2030" />
-          </linearGradient>
-        </defs>
-
-        {/* Plinth and the contact shadow under the foot. */}
-        <g filter={ref("granite")}>
-          <path d={PLINTH_SIDE} fill={ref("plinth")} />
-          <ellipse
-            cx="140"
-            cy="498"
-            rx="112"
-            ry="16"
-            fill={ref("plinth-top")}
-          />
-        </g>
-        <ellipse
-          cx="140"
-          cy="498"
-          rx="112"
-          ry="16"
-          stroke="rgba(190,205,235,0.3)"
-          strokeWidth="1"
-        />
-        <ellipse
-          cx="140"
-          cy="499"
-          rx="98"
-          ry="11"
-          fill="#000"
-          opacity="0.6"
-          filter={ref("soft")}
-        />
-
-        {/* Petal foot, lowest tier first. Side walls are stacked copies of the outline. */}
-        <g filter={ref("bronze")}>
-          {FOOT_TIERS.map((t, i) => (
-            <g key={i}>
-              {t.sides.map((d, k) => (
-                <path key={k} d={d} fill={ref("foot-side")} />
-              ))}
-              <path d={t.top} fill={ref("foot")} />
-              <path d={t.top} stroke="rgba(0,0,0,0.5)" strokeWidth="1" />
-            </g>
-          ))}
-        </g>
-
-        {/* Stem, collar, knop. */}
-        <g filter={ref("bronze")}>
-          <path d={STEM} fill={ref("bronze-h")} />
-          <path
-            d="M121 438 H159 M120 444 H160"
-            stroke="rgba(0,0,0,0.55)"
-            strokeWidth="1.6"
-          />
-          <path d={COLLAR} fill={ref("bronze-h")} />
-          <path d={PINNACLES} fill={ref("bronze-h")} />
-          <path d={KNOP} fill={ref("bronze-h")} />
-          <path
-            d="M99 362 H181 M99 412 H181 M128 366 V408 M152 366 V408"
-            stroke="rgba(0,0,0,0.6)"
-            strokeWidth="1.8"
-          />
-          {NICHES.map((d, i) => (
-            <g key={i}>
-              <path d={d} fill="#150f07" />
-              <path d={d} stroke="rgba(255,226,170,0.32)" strokeWidth="1" />
-              <path
-                d={`M${108 + i * 24 + 8} 366 V406`}
-                stroke="rgba(255,226,170,0.16)"
-                strokeWidth="1"
-              />
-            </g>
-          ))}
-          <path d={NECK_CAP} fill={ref("bronze-h")} />
-        </g>
-
-        {/* The bowl. */}
-        <g filter={ref("stone")}>
-          <path d={BOWL} fill={ref("bowl")} />
-          <path d={BOWL} fill={ref("bowl-fall")} />
-          <path
-            d="M63 229 Q140 247 217 229"
-            stroke="rgba(0,0,0,0.5)"
-            strokeWidth="2.4"
-          />
-          <path
-            d="M63 232 Q140 250 217 232"
-            stroke="rgba(255,255,255,0.1)"
-            strokeWidth="1"
-          />
-        </g>
-        <path d={BOWL} stroke="#0b0c08" strokeWidth="1.3" />
-      </svg>
-
-      {/* Dynamic, front: the flame's light on the metal and stone. */}
-      <svg
-        className={`${styles.layer} ${styles.glow}`}
-        viewBox="0 0 280 540"
-        fill="none"
-      >
-        <defs>
-          <clipPath id={`${id}-sil`}>
-            <path d={BOWL} />
-            <path d={KNOP} />
-            <path d={COLLAR} />
-            <path d={STEM} />
-            <path d={NECK_CAP} />
-            {FOOT_TIERS.map((t, i) => (
-              <path key={i} d={t.top} />
-            ))}
-            <ellipse cx="140" cy="498" rx="112" ry="16" />
-          </clipPath>
-          <radialGradient
-            id={`${id}-fall`}
-            cx="140"
-            cy="215"
-            r="310"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" style={fire(0.42)} />
-            <stop offset="0.24" style={fire(0.18)} />
-            <stop offset="0.6" style={fire(0.05)} />
-            <stop offset="1" style={fire(0)} />
-          </radialGradient>
-        </defs>
-        <g clipPath={ref("sil")}>
-          <rect x="0" y="150" width="280" height="390" fill={ref("fall")} />
-        </g>
-        <path
-          d="M63 216 A77 14 0 0 0 217 216"
-          style={{ stroke: "rgb(var(--fire))" }}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
+      {/* Everything in front of the flame, then the flame's light on the carving. */}
+      <Image {...GOBLET_ART} alt="" src="/goblet/goblet.webp" priority className={`${styles.layer} ${styles.art}`} />
+      <div className={`${styles.layer} ${styles.glow} ${styles.firelight}`} data-flicker />
 
       {/* Age Line, near half. */}
       <svg
@@ -930,7 +436,9 @@ function Candle({ c, extra }: { c: CandleSpec; extra: boolean }) {
           strokeWidth="1"
           strokeLinecap="round"
         />
-        <g className={styles.candleFlame}>
+      </svg>
+      {/* Its own layer, so the lick is animated by the compositor instead of repainting. */}
+      <svg className={`${styles.candleSvg} ${styles.candleFlame}`} viewBox="0 0 24 80">
           <path
             d="M12 4 C16.4 10 17.2 16 12 22.4 C6.8 16 7.6 10 12 4 Z"
             fill="url(#gb-flame)"
@@ -940,7 +448,6 @@ function Candle({ c, extra }: { c: CandleSpec; extra: boolean }) {
             fill="#fffdf2"
             opacity="0.9"
           />
-        </g>
       </svg>
     </div>
   );

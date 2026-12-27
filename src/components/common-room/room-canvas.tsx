@@ -57,8 +57,9 @@ export default function RoomCanvas({ participant, quality, motion, state, dispat
         {house === "ravenclaw" && <RavenclawScene house={house} motion={motion} quality={quality} />}
         {house === "hufflepuff" && <HufflepuffScene house={house} motion={motion} quality={quality} />}
         <RoomObjects house={house} motion={motion} quality={quality} hovered={state.hovered} selected={state.selected} disabled={state.phase !== "exploring" || controlsLocked} onHover={(id) => dispatch({ type: "HOVER", id })} onSelect={onSelect} />
-        {/* Soft pooled shadows under the furniture, grounding the model in the floor. */}
-        <ContactShadows position={[0, .015, 0]} scale={30} far={5} blur={2.4} opacity={quality === "low" ? .35 : .5} resolution={quality === "high" ? 512 : 256} color="#000000" />
+        {/* Soft pooled shadows under the furniture, grounding the model in the floor. The
+            furniture never moves, so they are drawn while the room settles and then kept. */}
+        <ContactShadows key={quality} frames={20} position={[0, .015, 0]} scale={30} far={5} blur={2.4} opacity={quality === "low" ? .35 : .5} resolution={quality === "high" ? 512 : 256} color="#000000" />
         <SceneReady onReady={onReady} />
       </RoomMaterials></Suspense>
     </Canvas>

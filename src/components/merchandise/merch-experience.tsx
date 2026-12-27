@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { getSupabase } from "@/lib/supabase/client";
+import { readProfile } from "@/lib/profile";
 import { MerchBackdrop } from "./merch-backdrop";
 import { ZipperStage } from "./zipper-stage";
 import type { Chapter } from "./zipper-scene";
@@ -1230,15 +1231,7 @@ export function MerchandiseExperience() {
         college?: string | null;
       } = {};
       try {
-        const client = getSupabase();
-        if (client && user.id) {
-          const { data } = await client
-            .from("profiles")
-            .select("full_name, phone, college")
-            .eq("id", user.id)
-            .maybeSingle();
-          if (data) profile = data;
-        }
+        profile = (await readProfile(user.id)) ?? {};
       } catch (e) {
         console.warn("Failed to fetch profile for checkout", e);
       }

@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { Flame } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
-import { getSupabase } from "@/lib/supabase/client";
+import { readProfile } from "@/lib/profile";
 import { getRegistrationStatus, registerForEvent, type Entry, type Registration, type RegistrationStatus } from "@/lib/event-registration";
 import type { EventData } from "@/lib/events-data";
 import { isValidName, isValidPhone, normalizePhone } from "@/lib/input-safety";
@@ -57,14 +57,11 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    void getSupabase()
-      ?.from("profiles")
-      .select("full_name, phone, college")
-      .eq("id", userId)
-      .maybeSingle()
-      .then(({ data: row }) => {
+    readProfile(userId)
+      .then((row) => {
         if (active && row) setProfile({ name: row.full_name ?? "", phone: row.phone ?? "", college: row.college ?? "" });
-      });
+      })
+      .catch(() => { /* the form asks for whatever is missing */ });
     return () => {
       active = false;
     };
@@ -75,7 +72,7 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
-    getRegistrationStatus(userId, controller.signal)
+    getRegistrationStatus(userId)
       .then((status) => {
         if (!controller.signal.aborted) setData(status);
       })

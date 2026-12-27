@@ -131,6 +131,9 @@
 .guide nav button span { font-size: 10px; color: var(--room-accent); }
 .guide nav p { font-size: 9px; color: #aeb8a3; line-height: 1.8; }
 .loader { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px; background: #08110f; color: #e2dfc9; }
+/* Held back briefly, so a quick load shows no flash of text. */
+.loader > * { animation: loaderIn .35s .4s both; }
+@keyframes loaderIn { from { opacity: 0; } }
 .loaderMark { font-size: 50px; font-family: var(--font-garamond), serif; color: #afbd9d; }
 .loader p { font-family: var(--font-garamond), serif; font-size: 27px; margin: 0; }
 .loaderLine { height: 1px; width: 100px; background: linear-gradient(90deg, transparent, #9daf8c, transparent); }

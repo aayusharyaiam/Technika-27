@@ -411,6 +411,9 @@ export default function ParticleLogo({
       weight = 1,
       dpr = 1;
 
+    // Lowered when frames stay slow; the logo then draws at fewer pixels, never below 1x.
+    let quality = 1;
+
     const rot = { y: 0, x: 0, vy: 0, vx: 0 };
     const ptr: Pointer = {
       x: 0,
@@ -425,7 +428,8 @@ export default function ParticleLogo({
     // size the buffer to the canvas, and work out scale + brightness
     const layout = (): void => {
       const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const screen = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.max(Math.min(screen, 1), screen * quality);
       W = Math.max(1, Math.round(rect.width * dpr));
       H = Math.max(1, Math.round(rect.height * dpr));
       canvas.width = W;
@@ -589,10 +593,17 @@ export default function ParticleLogo({
     // main loop (automatically pauses when scrolled off-screen or hidden to save battery & FPS)
     let last = performance.now();
     let clock = 0;
+    let ema = 1;
+    let frames = 0;
+    // Slow device: redraw every other frame. Motion follows the clock, so it looks
+    // the same while the rest of the page gets its frame rate back.
+    let halfRate = false;
+    let skip = false;
     const tick = (now: number): void => {
       raf = 0;
       if (cancelled || !inView || document.hidden) return;
       raf = requestAnimationFrame(tick);
+      if (halfRate && (skip = !skip)) return;
       if (resetDeltaRef.current) {
         resetDeltaRef.current = false;
         last = now;
@@ -602,6 +613,15 @@ export default function ParticleLogo({
       if (!P || !frame) return;
       if (!activeRef.current) return;
       clock += dtn;
+      ema += (dtn - ema) * 0.05;
+      if (!halfRate && ++frames > 40 && ema > 1.25) {
+        frames = 0;
+        ema = 1;
+        if (dpr > 1) {
+          quality *= 0.75;
+          layout();
+        } else halfRate = true;
+      }
 
       // rotation: follow the drag, then coast and gently spring back to facing front
       if (!ptr.down) {
