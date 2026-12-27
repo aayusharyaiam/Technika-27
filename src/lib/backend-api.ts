@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { politeFetch } from "@/lib/request-cache";
 
 /* ── Backend (Render) API. Registration and payment are handled server-side. ── */
 
@@ -13,7 +14,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: bo
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await politeFetch(`${API_URL}${path}`, {
       ...init,
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, ...(init?.body ? { "Content-Type": "application/json" } : {}) },

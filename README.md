@@ -48,8 +48,12 @@ For rollout, apply backend migrations `008_event_registrations.sql`, `009_event_
 - The Sorting Hat flow lives in the registration and sign-in experience. `/sorting` redirects to `/register`. The app reads the assigned house from `profiles.house`, with legacy Auth metadata as a fallback.
 - Account features expect a Supabase `profiles` table with the member’s ID, name, college, phone, house, and BIT student flag. The contact form writes to `contact_submissions` through the Supabase browser client. Configure row-level policies in Supabase for the required profile operations and contact inserts.
 - New passwords must contain at least 8 characters, include a letter and a number, and be no more than 72 bytes.
+- `src/lib/profile.ts` reads the signed-in user's profile once and shares it between pages. Event status is reused for up to a minute and refreshed after a registration (`src/lib/request-cache.ts`). GET requests to the backend that hit its rate limit wait and retry once; writes are never repeated.
+- The acceptance letter and the Common Room's opening loader play once per login on each browser. Signing out resets them (`src/lib/arrival-seen.ts`).
 
 ## Content and assets
+
+The goblet on `/events` is pre-rendered from a 3D model. To change it, edit `scripts/goblet/goblet.frag` and run `node scripts/goblet/render.mjs` (needs Google Chrome and a GPU). It writes the images in `public/goblet`.
 
 The site displays **8–10 January 2027** and **BIT Patna, Bihar**. Update the shared festival information in [`src/lib/festival.ts`](src/lib/festival.ts) when dates or venue details change. Event listings live in [`src/lib/events-data.ts`](src/lib/events-data.ts), and committee and developer information lives in [`src/lib/core-team.ts`](src/lib/core-team.ts) and [`src/lib/developers.ts`](src/lib/developers.ts).
 

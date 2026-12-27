@@ -5,7 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import { ArrowRight, SkipForward } from "lucide-react";
 import type { ArrivalParticipant } from "@/lib/common-room/types";
+import { forgetSeen, hasSeen, markSeen } from "@/lib/arrival-seen";
+import { houseFromValue } from "@/lib/houses";
 import { useAuth } from "./auth-provider";
+import { useHouse } from "./house-provider";
+import { transitionNavigate } from "./PageTransition";
 import styles from "./registration-arrival.module.css";
 
 const AcceptanceLetter = lazy(() => import("./acceptance-letter"));
@@ -55,6 +59,8 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
   const [journey, dispatch] = useReducer(reducer, null);
   const pathname = usePathname(), router = useRouter();
   const { user, loading } = useAuth();
+  const { house } = useHouse();
+  const userId = user?.id;
   const reduced = useReducedMotion() === true;
   const sequence = useRef(0), dialog = useRef<HTMLDialogElement>(null);
   const phase = journey?.phase, token = journey?.token, skipped = journey?.skipped;
@@ -62,12 +68,20 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
   const validRoute = !journey || ((pathname === journey.from || pathname === "/common-room") && (!journey.atDestination || pathname === "/common-room") && !(phase === "letter" && pathname === "/common-room"));
   const active = Boolean(journey && phase !== "complete" && !identityChanged && validRoute);
   const begin = useCallback((participant: ArrivalParticipant) => {
+    markSeen("letter", participant.id);
     dispatch({ type: "START", journey: { token: ++sequence.current, from: pathname, participant, phase: "letter", skipped: false, atDestination: false } });
     router.prefetch("/common-room");
     // Preload code and the assigned crest, not a second WebGL canvas or another house.
     void import("./common-room/room-assets").then((assets) => assets.preloadRoom(participant.house)).catch(() => {});
   }, [pathname, router]);
+  /** Plays the letter on the first visit after signing in; afterwards goes straight to the room. */
   const enterCommonRoom = useCallback(async (fallbackParticipant?: ArrivalParticipant) => {
+    if (hasSeen("letter", fallbackParticipant?.id ?? userId)) {
+      const assigned = houseFromValue(house);
+      if (assigned && assigned !== "default") void import("./common-room/room-assets").then((assets) => assets.preloadRoom(assigned)).catch(() => {});
+      transitionNavigate("/common-room");
+      return;
+    }
     if (fallbackParticipant) {
       begin(fallbackParticipant);
       return;
@@ -85,12 +99,14 @@ export function RegistrationArrivalProvider({ children }: { children: ReactNode 
       /* fallback below navigates directly */
     }
     router.push("/common-room");
-  }, [begin, router]);
+  }, [begin, router, userId, house]);
   const roomReady = useCallback(({ id, displayName, house }: ArrivalParticipant) => dispatch({ type: "READY", participant: { id, displayName, house } }), []);
   const cancel = useCallback(() => dispatch({ type: "CANCEL" }), []);
   const finish = useCallback((token: number) => dispatch({ type: "FINISH", token }), []);
   const travel = (skip: boolean) => { if (journey) dispatch({ type: "TRAVEL", token: journey.token, skip }); };
 
+  // Signed out: the next login gets the letter and the opening loader again.
+  useEffect(() => { if (!loading && !userId) forgetSeen(); }, [loading, userId]);
   useEffect(() => { dispatch({ type: "SYNC", pathname, userId: user?.id, loading }); }, [pathname, user?.id, loading]);
   useEffect(() => {
     if (phase !== "travelling") return;

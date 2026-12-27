@@ -166,7 +166,7 @@ function RegistrationParchment() {
       try {
         const [status, profile] = await Promise.all([
           getAlumniStatus(controller.signal),
-          readAlumniProfile(userId, controller.signal),
+          readAlumniProfile(userId),
         ]);
         if (controller.signal.aborted) return;
         const p = profile.status === "ready" ? profile.profile : null;

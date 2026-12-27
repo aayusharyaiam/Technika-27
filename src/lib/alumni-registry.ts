@@ -1,4 +1,4 @@
-import { getSupabase } from "@/lib/supabase/client";
+import { readProfile } from "@/lib/profile";
 import { api, errorMessage } from "@/lib/backend-api";
 
 /** Form values sent to POST /alumni/register on the backend. */
@@ -17,17 +17,9 @@ export type AlumniProfileResult =
   | { status: "missing" }
   | { status: "unavailable" };
 
-/** Read only existing columns, filtered to the AuthProvider user's own profile. */
-export async function readAlumniProfile(userId: string, signal: AbortSignal): Promise<AlumniProfileResult> {
+export async function readAlumniProfile(userId: string): Promise<AlumniProfileResult> {
   try {
-    const client = getSupabase();
-    if (!client) return { status: "unavailable" };
-    const { data, error } = await client.from("profiles")
-      .select("full_name,phone")
-      .eq("id", userId)
-      .abortSignal(signal)
-      .maybeSingle();
-    if (error) return { status: "unavailable" };
+    const data = await readProfile(userId);
     if (!data) return { status: "missing" };
     return {
       status: "ready",

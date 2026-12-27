@@ -12,7 +12,7 @@ export function useRegisteredEvents(userId: string) {
 
   useEffect(() => {
     const controller = new AbortController();
-    getRegisteredEvents(userId, controller.signal)
+    getRegisteredEvents(userId)
       .then(({ events }) => {
         if (!controller.signal.aborted) {
           setResult({ userId, events: Object.entries(events).map(([id, status]) => ({ id, status })) });

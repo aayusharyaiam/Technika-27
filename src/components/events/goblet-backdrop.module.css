@@ -1,12 +1,11 @@
 /* ════════════════════════════════════════════════════════════════
    Goblet of Fire chalice
    --fire  : live flame colour as "r,g,b" (written by flame-engine.ts)
-   --flick : live flame brightness 0..1.2 (written by flame-engine.ts)
+   [data-flicker] : opacity written every frame by flame-engine.ts
    ════════════════════════════════════════════════════════════════ */
 
 .chalice {
   --fire: 88, 188, 255;
-  --flick: 1;
   position: relative;
   margin-inline: auto;
   /* Phones: scale with the screen so the flame never crowds the title. */
@@ -47,7 +46,6 @@
     transparent 72%
   );
   /* Flicker is opacity only, so it never forces a repaint. */
-  opacity: var(--flick);
   will-change: opacity;
 }
 
@@ -64,7 +62,6 @@
     rgba(var(--fire), 0.34),
     transparent 74%
   );
-  opacity: var(--flick);
   will-change: opacity;
 }
 
@@ -83,8 +80,14 @@
 
 /* Dynamic firelight: only opacity changes per frame (colour only while blending). */
 .glow {
-  opacity: var(--flick);
   will-change: opacity;
+}
+
+/* The fire's colour, laid on the carving by a mask of where its light lands. */
+.firelight {
+  background: rgb(var(--fire));
+  -webkit-mask: url("/goblet/goblet-light.webp") 0 0 / 100% 100% no-repeat;
+  mask: url("/goblet/goblet-light.webp") 0 0 / 100% 100% no-repeat;
 }
 
 /* Canvas = the region x:-140..420, y:-100..240 of the 280x540 viewBox. */
@@ -245,7 +248,8 @@
 }
 
 .candleSvg {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -270,8 +274,9 @@
 }
 
 .candleFlame {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+  /* Base of the wick in the 24 x 80 frame. */
+  transform-origin: 50% 28%;
+  will-change: transform;
   animation: lick var(--flicker) ease-in-out infinite;
   animation-delay: var(--delay);
 }

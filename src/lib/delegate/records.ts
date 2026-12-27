@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabase } from "@/lib/supabase/client";
+import { readProfile } from "@/lib/profile";
 import type { DelegateDetails } from "./status";
 
 /**
@@ -15,14 +16,8 @@ export async function readDelegateProfile(
   email: string,
 ): Promise<DelegateDetails> {
   const empty = { name: "", email, phone: "", college: "" };
-  const client = getSupabase();
-  if (!client) return empty;
   try {
-    const { data } = await client
-      .from("profiles")
-      .select("full_name, phone, college")
-      .eq("id", userId)
-      .maybeSingle();
+    const data = await readProfile(userId);
     return {
       name: (data?.full_name || "").trim(),
       email,

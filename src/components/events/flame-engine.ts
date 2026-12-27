@@ -508,18 +508,24 @@ export function createFlameEngine(
     ctx.globalCompositeOperation = "source-over";
   };
 
+  const lit = root.querySelectorAll<HTMLElement | SVGElement>("[data-flicker]");
+  let lastFire = "";
+
   /** Push the live flame colour and flicker out to CSS so the cup lighting follows. */
   const syncLight = (ignite: number) => {
     const c = blend(weights, (p) => p.mid);
-    root.style.setProperty(
-      "--fire",
-      `${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])}`,
-    );
+    // Inherited by the whole goblet, so only touch it while the colour is changing.
+    const fire = `${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])}`;
+    if (fire !== lastFire) {
+      lastFire = fire;
+      root.style.setProperty("--fire", fire);
+    }
     const flick =
       0.8 +
       0.2 * (0.5 + 0.5 * Math.sin(time * 7.3) * Math.sin(time * 3.1 + 1.2)) +
       0.14 * erupt;
-    root.style.setProperty("--flick", (flick * easeOut(ignite)).toFixed(3));
+    const opacity = (flick * easeOut(ignite)).toFixed(3);
+    for (const el of lit) el.style.opacity = opacity;
   };
 
   const frame = (now: number) => {

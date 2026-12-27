@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
+import { readProfile } from "@/lib/profile";
+import { dropCached } from "@/lib/request-cache";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
 import { houseFromValue, type House } from "@/lib/houses";
 import { isBitMesraEmail } from "@/lib/bit-email";
@@ -43,6 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     let requestId = 0;
+    // The user whose profile is loaded or loading.
+    let currentId: string | null = null;
     const client = getSupabase();
 
     // Resolves the user's house and whether their profile marks them as BIT.
@@ -56,11 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // The profiles row is the source of truth. Metadata is retained only as
       // a compatibility fallback for older accounts that predate that row.
       if (client) {
-        const { data } = await client
-          .from("profiles")
-          .select("house, is_bit")
-          .eq("id", value.id)
-          .maybeSingle();
+        const data = await readProfile(value.id);
         const isBit = computedIsBit || data?.is_bit === true;
 
         // Repair `is_bit` on verified BIT student emails even if an earlier row stored false
@@ -106,10 +106,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { house: metadataHouse(), isBit: computedIsBit };
     };
 
-    const apply = async (value: User | null) => {
-      const currentRequest = ++requestId;
+    const apply = async (value: User | null, updated = false) => {
       if (!active) return;
       const verifiedUser = isEmailConfirmed(value) ? value : null;
+      // Supabase repeats SIGNED_IN on every tab focus and token refresh. Nothing
+      // about the user has changed then, so do not read the profile again.
+      if (verifiedUser && verifiedUser.id === currentId && !updated) return;
+      const switched = (verifiedUser?.id ?? null) !== currentId;
+      const currentRequest = ++requestId;
+      currentId = verifiedUser?.id ?? null;
+      dropCached();
       setUser(verifiedUser);
       if (!verifiedUser) {
         setIsBit(false);
@@ -117,13 +123,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (switched) setLoading(true);
       const { house, isBit: resolvedIsBit } = await resolveProfile(
         verifiedUser,
-      ).catch(() => ({
-        house: houseFromValue(verifiedUser.user_metadata?.house) || "default",
-        isBit: isBitMesraEmail(verifiedUser.email),
-      }));
+      ).catch(() => {
+        if (currentRequest === requestId) currentId = null; // try again on the next auth event
+        return {
+          house: houseFromValue(verifiedUser.user_metadata?.house) || "default" as House,
+          isBit: isBitMesraEmail(verifiedUser.email),
+        };
+      });
       if (!active || currentRequest !== requestId) return;
       setIsBit(resolvedIsBit);
       setHouse(house);
@@ -140,15 +149,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
+      // Fires once on load with the saved session (INITIAL_SESSION), so no extra
+      // user lookup is needed: the backend verifies the token on every request.
       // Let Supabase finish its auth callback before making the profile query.
-      window.setTimeout(() => void apply(session?.user || null), 0);
+      window.setTimeout(() => void apply(session?.user || null, event === "USER_UPDATED"), 0);
     });
-
-    void client.auth
-      .getUser()
-      .then(({ data }) => apply(data.user))
-      .catch(() => apply(null));
 
     return () => {
       active = false;

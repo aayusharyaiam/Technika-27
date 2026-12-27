@@ -61,6 +61,8 @@ export function NavActions({
     >
       <Link
         href={user ? NAV_ACTIONS.commonRoom.href : NAV_ACTIONS.signInHref}
+        // Private pages: prefetching would run an auth check on every page view.
+        prefetch={user ? false : undefined}
         data-no-transition={user && pathname !== "/common-room" ? "" : undefined}
         onClick={(e) => {
           onNavigate?.();
@@ -83,6 +85,7 @@ export function NavActions({
       ) : user ? (
         <Link
           href={NAV_ACTIONS.profileHref}
+          prefetch={false}
           onClick={onNavigate}
           aria-label={`Your profile (${fullName})`}
           className={`${BASE} ${GHOST} gap-2.5 ${variant === "mobile" ? "h-11 px-1.5" : "h-10 pl-1.5 pr-4"}`}

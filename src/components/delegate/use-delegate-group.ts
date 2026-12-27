@@ -64,6 +64,7 @@ export function useDelegateGroup() {
   const pendingRoomRef = useRef({ roomId: "", ts: 0 });
   const userRef = useRef({ id: userId, email: userEmail });
   const awaitingGatewayRef = useRef(false);
+  const pollRef = useRef({ delay: delegateConfig.roomPollMs as number, seen: "" });
 
   useEffect(() => {
     userRef.current = { id: userId, email: userEmail };
@@ -81,6 +82,9 @@ export function useDelegateGroup() {
 
   const enterRoom = useCallback((next: DelegateRoom, role: "owner" | "member") => {
     setMembership({ isOwner: role === "owner", isMember: role === "member", roomId: next.roomId });
+    // Someone joined, left or paid: go back to checking often.
+    const seen = JSON.stringify(next);
+    if (seen !== pollRef.current.seen) pollRef.current = { delay: delegateConfig.roomPollMs, seen };
     setRoom(next);
     roomCache.write({ uid: userRef.current.id, roomId: next.roomId, role });
   }, []);
@@ -223,16 +227,28 @@ export function useDelegateGroup() {
         refreshingRef.current = false;
       }
     };
-    const id = window.setInterval(() => void tick(), delegateConfig.roomPollMs);
+    let timer = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        pollRef.current.delay = Math.min(pollRef.current.delay * 1.5, delegateConfig.roomPollMaxMs);
+        await tick(); // resets the delay if the room changed
+        if (!controller.signal.aborted) schedule();
+      }, pollRef.current.delay);
+    };
+    pollRef.current.delay = delegateConfig.roomPollMs;
+    schedule();
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       if (awaitingGatewayRef.current) awaitingGatewayRef.current = false;
+      pollRef.current.delay = delegateConfig.roomPollMs;
       void tick();
+      schedule();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       controller.abort();
-      window.clearInterval(id);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId, membership.roomId, refreshStatus]);

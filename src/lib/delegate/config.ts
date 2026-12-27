@@ -41,8 +41,9 @@ export const delegateConfig = {
   /** Group room codes: exactly 15 letters/digits. */
   roomIdLength: 15,
 
-  /** How often room members re-check the room while it is open. */
+  /** How soon room members re-check the room. Slows to the maximum while nothing changes. */
   roomPollMs: 8_000,
+  roomPollMaxMs: 30_000,
 
   /** Abort any backend request that takes longer than this. */
   requestTimeoutMs: 15_000,

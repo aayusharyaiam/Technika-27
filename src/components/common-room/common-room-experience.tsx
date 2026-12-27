@@ -4,9 +4,10 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft, Maximize2, Minimize2, Settings2 } from "lucide-react";
 import { houseLogoFor, houseThemes } from "@/lib/houses";
+import { hasSeen, markSeen } from "@/lib/arrival-seen";
 import { setLandingPreference } from "@/lib/landing-preference";
 import { houseLore, roomObjects } from "@/lib/common-room/content";
 import { initialRoomState, roomReducer } from "@/lib/common-room/interaction";
@@ -27,7 +28,8 @@ import { useRegistrationArrival } from "../registration-arrival";
 import { transitionNavigate, useHoldTransition } from "@/components/PageTransition";
 import styles from "./common-room.module.css";
 
-const RoomCanvas = dynamic(() => import("./room-canvas"), { ssr: false, loading: () => <RoomLoader stage="Opening the chamber" /> });
+const RoomCanvas = dynamic(() => import("./room-canvas"), { ssr: false, loading: () => null });
+const noSubscribe = () => () => {};
 
 class RoomRendererBoundary extends Component<{ children: ReactNode; onFailure: (reason: RoomFailure) => void }, { failed: boolean }> {
   state = { failed: false };
@@ -90,7 +92,8 @@ export function CommonRoomExperience({
       if (!enabled && root.current?.isConnected) update({ ambient: false, effects: false });
     }
   };
-  const onReady = useCallback(() => { setModelReady(true); dispatch({ type: "READY" }); }, []);
+  const returning = useSyncExternalStore(noSubscribe, () => hasSeen("room", participant.id), () => false);
+  const onReady = useCallback(() => { markSeen("room", participant.id); setModelReady(true); dispatch({ type: "READY" }); }, [participant.id]);
   const ready = showFallback || (modelReady && state.phase !== "loading");
   // The arrival gate opens as soon as the room has loaded.
   const arrivalReady = showFallback || (modelReady && state.phase !== "loading");
@@ -125,7 +128,7 @@ export function CommonRoomExperience({
       : styles.immersive
     : "";
   return <div ref={root} className={`${styles.room} ${roomSurfaceClass}`} data-testid="common-room" data-house={participant.house} data-theme={participant.house} data-ready={ready} data-phase={state.phase} data-motion={motion} data-quality={quality} data-arrival={arrivalPhase} data-journey-phase={journeyPhase} data-lenis-prevent>
-    {!showFallback && <><RoomRendererBoundary onFailure={onFailure}><RoomCanvas participant={participant} quality={quality} motion={motion} state={state} dispatch={dispatch} controlsLocked={guideOpen || settingsOpen !== null || arrival.active} onSelect={select} onReady={onReady} onFailure={onFailure} /></RoomRendererBoundary><div className={styles.vignette} />{!modelReady && <RoomLoader stage="Lighting the chamber" />}</>}
+    {!showFallback && <><RoomRendererBoundary onFailure={onFailure}><RoomCanvas participant={participant} quality={quality} motion={motion} state={state} dispatch={dispatch} controlsLocked={guideOpen || settingsOpen !== null || arrival.active} onSelect={select} onReady={onReady} onFailure={onFailure} /></RoomRendererBoundary><div className={styles.vignette} />{!modelReady && <RoomLoader stage="Lighting the chamber" quiet={returning} />}</>}
     <header className={styles.header}><div className={styles.identity}><Image src={houseLogoFor(participant.house)} width={37} height={46} alt={`${houseThemes[participant.house].name} emblem`} /><div><span>{houseThemes[participant.house].name} · Common Room</span><strong>{participant.displayName}</strong></div></div><div className={styles.headerActions}><button type="button" className={styles.settingsButton} aria-label="Room settings" onClick={() => setSettingsOpen("open")} disabled={state.phase !== "exploring" && state.phase !== "loading"}><Settings2 size={17} /></button>{onToggleFullscreen && <button type="button" className={styles.settingsButton} aria-label={isFullscreen ? "Exit fullscreen 3D common room" : "Expand 3D common room"} title={isFullscreen ? "Exit fullscreen" : "Expand fullscreen"} onClick={onToggleFullscreen}>{isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}{!embedded ? <Link className={styles.back} href="/"><ArrowLeft size={15} /><span>Leave the room</span></Link> : isFullscreen && onToggleFullscreen ? <button type="button" className={styles.back} onClick={onToggleFullscreen}><ArrowLeft size={15} /><span>Back to dashboard</span></button> : null}</div></header>
     {arrivalPhase === "complete" && <p className={styles.arrivalWelcome} role="status">Welcome home, {participant.displayName}.</p>}
     {showFallback ? <RoomFallback participant={participant} reason={fallback || "chosen"} onSelect={select} onRetry={() => void changeSettings({ lightweight: false })} /> : <>

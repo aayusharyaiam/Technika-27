@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { cached, dropCached, politeFetch } from "@/lib/request-cache";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
@@ -46,7 +47,7 @@ async function eventApi<T>(path: string, userId: string, init?: RequestInit & { 
   if (!session || session.user.id !== userId) throw new Error("Please sign in again.");
 
   const { json, ...rest } = init ?? {};
-  const response = await fetch(`${API_URL}/event${path}`, {
+  const response = await politeFetch(`${API_URL}/event${path}`, {
     ...rest,
     cache: "no-store",
     headers: {
@@ -62,12 +63,22 @@ async function eventApi<T>(path: string, userId: string, init?: RequestInit & { 
   return response.json() as Promise<T>;
 }
 
-export const getRegistrationStatus = (userId: string, signal: AbortSignal) =>
-  eventApi<RegistrationStatus>("/registration-status", userId, { signal });
+const STATUS_TTL_MS = 60_000;
 
-export const getRegisteredEvents = (userId: string, signal: AbortSignal) =>
-  eventApi<{ events: RegisteredEvents }>("/registered", userId, { signal });
+/** Shared for a minute, so moving between pages does not ask again. */
+export const getRegistrationStatus = (userId: string) =>
+  cached(`events:status:${userId}`, STATUS_TTL_MS, () =>
+    eventApi<RegistrationStatus>("/registration-status", userId));
+
+export const getRegisteredEvents = (userId: string) =>
+  cached(`events:registered:${userId}`, STATUS_TTL_MS, () =>
+    eventApi<{ events: RegisteredEvents }>("/registered", userId));
 
 /** Omit `details` to resume a pending payment. */
-export const registerForEvent = (userId: string, slug: string, details?: Registration) =>
-  eventApi<RegisterResult>(`/${encodeURIComponent(slug)}/register`, userId, { method: "POST", json: details ?? {} });
+export async function registerForEvent(userId: string, slug: string, details?: Registration) {
+  try {
+    return await eventApi<RegisterResult>(`/${encodeURIComponent(slug)}/register`, userId, { method: "POST", json: details ?? {} });
+  } finally {
+    dropCached("events:");
+  }
+}

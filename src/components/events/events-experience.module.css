@@ -526,6 +526,15 @@
   contain: layout style;
 }
 
+/* Skip painting cards that are off screen. The margin keeps their shadows whole. */
+@supports (overflow-clip-margin: 1px) {
+  .item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 24rem;
+    overflow-clip-margin: 60px;
+  }
+}
+
 .scroll {
   --mx: 50%;
   --my: 50%;
@@ -535,7 +544,6 @@
   min-height: 21.5rem;
   color: var(--ink);
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
 }
 
 .scroll:active {
