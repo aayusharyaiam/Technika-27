@@ -94,7 +94,8 @@ async function fillMember(page: Page, name: string) {
 
 test("the map links to the Hackathon card and all five events offer sign-in", async ({ page }) => {
   await page.goto("/marauders-map");
-  await page.getByRole("link", { name: "Hackathon registration", exact: true }).click();
+  // Keyboard, not click: the page can still shift while it loads, so a mouse press and release may miss the link.
+  await page.getByRole("link", { name: "Hackathon registration", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/events#hackathon$/);
   await expect(page.locator("article#hackathon")).toBeInViewport();
   await expect(page.locator('a[href*="unstop.com"]')).toHaveCount(0);
