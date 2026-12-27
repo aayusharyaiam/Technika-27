@@ -169,7 +169,7 @@ const chambers = [
   },
 ] as const;
 
-const categoryIcons = { Technical: Code2, Cultural: Music, Fun: Gamepad2 };
+const categoryIcons = { Technical: Code2, Cultural: Music, Fun: Gamepad2, "E-Gaming": Gamepad2 };
 
 /* ───────────────────────── Background ───────────────────────── */
 

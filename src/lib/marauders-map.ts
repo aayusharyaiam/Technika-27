@@ -134,7 +134,6 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "bgmi-blitz", name: "BGMI Blitz", category: "fun", status: "established", description: "Team-based BGMI competition.", venueId: "forbidden-grounds" },
   { id: "battle-for-booyah", name: "Battle for Booyah", category: "fun", status: "established", description: "Battle-royale survival competition.", venueId: "forbidden-grounds" },
   { id: "legacy-of-valor", name: "Legacy of Valor", category: "fun", status: "established", description: "Team-based competitive gaming.", venueId: "forbidden-grounds" },
-  { id: "e-gaming", name: "E-Gaming", category: "fun", status: "established", description: "Multi-title LAN gaming clash.", venueId: "forbidden-grounds" },
   { id: "creator-war", name: "Creator War", category: "fun", status: "established", description: "Short-form content competition around a common theme.", venueId: "forbidden-grounds" },
   { id: "campus-quest", name: "Campus Quest", category: "fun", status: "established", description: "QR-based campus challenge for BIT Patna students only.", venueId: "forbidden-grounds" },
   // Fun & E-sports — proposed
@@ -147,9 +146,9 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "ekanki", name: "Ekanki", category: "cultural", status: "established", description: "Theatre and storytelling.", venueId: "great-hall-of-arts" },
   { id: "fashion-insta", name: "Fashion Insta", category: "cultural", status: "established", description: "Fashion and stage-presentation showcase.", venueId: "great-hall-of-arts" },
   { id: "literary", name: "Literary", category: "cultural", status: "established", description: "Literary event focused on language, expression, and ideas.", venueId: "great-hall-of-arts" },
-  { id: "wall-painting", name: "Wall Painting", category: "cultural", status: "established", description: "Wall painting event.", venueId: "great-hall-of-arts" },
-  { id: "pencil-sketching", name: "Pencil Sketching", category: "cultural", status: "established", description: "Pencil sketching event.", venueId: "great-hall-of-arts" },
-  { id: "art-attack", name: "Art Attack", category: "cultural", status: "established", description: "Creative art event.", venueId: "great-hall-of-arts" },
+  { id: "wall-painting", name: "Wall Painting", category: "fun", status: "established", description: "Wall painting event.", venueId: "great-hall-of-arts" },
+  { id: "pencil-sketching", name: "Pencil Sketching", category: "fun", status: "established", description: "Pencil sketching event.", venueId: "great-hall-of-arts" },
+  { id: "art-attack", name: "Art Attack", category: "fun", status: "established", description: "Creative art event.", venueId: "great-hall-of-arts" },
 ];
 
 export function getMapVenue(venueId: string) {

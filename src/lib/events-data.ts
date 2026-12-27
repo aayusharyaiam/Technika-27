@@ -1,14 +1,13 @@
-export type EventCategory = "Technical" | "Cultural" | "Fun";
+export type EventCategory = "Technical" | "Cultural" | "Fun" | "E-Gaming";
 
 export type CulturalTrack =
   | "Dance"
   | "Music"
   | "Drama"
   | "Literary"
-  | "Fashion"
-  | "Art";
+  | "Fashion";
 
-export type FunTrack = "Arena" | "Esports";
+export type FunTrack = "Arena" | "Art";
 
 export type EntryMode = "Solo" | "Duo" | "Team" | "Solo / Team";
 
@@ -19,7 +18,7 @@ export interface EventData {
   description: string;
   category: EventCategory;
   subCategory?: CulturalTrack | FunTrack;
-  taskLabel: "Task I · Technical" | "Task II · Cultural" | "Task III · Arena";
+  taskLabel: "Task I · Technical" | "Task II · Cultural" | "Task III · Arena" | "Task IV · E-Gaming";
   entryMode: EntryMode;
   teamSizeHint: string;
   date: string;
@@ -347,7 +346,7 @@ export const events: EventData[] = [
     requirements: "Standard lab desktop session at CC-2",
   },
 
-  // ───────────────────────── TASK II · CULTURAL (13) ─────────────────────────
+  // ───────────────────────── TASK II · CULTURAL (10) ─────────────────────────
   {
     id: 15,
     slug: "solo-saga",
@@ -578,15 +577,16 @@ export const events: EventData[] = [
     status: "Planning",
     requirements: "Theme concept brief & runway music track",
   },
+  // ───────────────────────── TASK III · FUN & ARENA (6) · TASK IV · E-GAMING (3) ─────────────────────────
   {
     id: 25,
     slug: "wall-painting",
     name: "Wall Painting",
     description:
       "Turn a bare wall into a work of art in Technika's wall painting event.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo / Team",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -605,9 +605,9 @@ export const events: EventData[] = [
     name: "Pencil Sketching",
     description:
       "Bring an idea to life in graphite with line, shade, and detail.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -626,9 +626,9 @@ export const events: EventData[] = [
     name: "Art Attack",
     description:
       "A creative art event for makers who like to experiment with ideas and materials.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo / Team",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -642,7 +642,6 @@ export const events: EventData[] = [
     requirements: "Rules and materials to be announced",
   },
 
-  // ───────────────────────── TASK III · FUN & ARENA (7) ─────────────────────────
   {
     id: 28,
     slug: "campus-quest",
@@ -691,37 +690,13 @@ export const events: EventData[] = [
     requirements: "Competition cube & check-in at Open Arena",
   },
   {
-    id: 30,
-    slug: "e-gaming",
-    name: "E-Gaming",
-    description:
-      "Multi-title LAN gaming clash inside SH-1 featuring bracket playoffs, crisp monitors, low-latency networks, and roaring crowds.",
-    category: "Fun",
-    subCategory: "Esports",
-    taskLabel: "Task III · Arena",
-    entryMode: "Solo / Team",
-    teamSizeHint: "Varies by Game Title",
-    date: "TBD",
-    time: "TBD",
-    venue: "SH-1",
-    expectedParticipants: "100 Gamers",
-    highlights: [
-      "Dedicated high-speed LAN & tournament bracket projection",
-      "Clean gaming setups and spare peripherals on standby",
-      "Live standings board leading to grand finals",
-    ],
-    status: "Planning",
-    requirements: "Roster verification & optional personal peripherals",
-  },
-  {
     id: 31,
     slug: "bgmi-blitz",
     name: "BGMI Blitz",
     description:
       "Drop into custom mobile battle-royale lobbies where four-player squads fight for Chicken Dinners across intense survival circles.",
-    category: "Fun",
-    subCategory: "Esports",
-    taskLabel: "Task III · Arena",
+    category: "E-Gaming",
+    taskLabel: "Task IV · E-Gaming",
     entryMode: "Team",
     teamSizeHint: "Squad of 2–4 Players",
     date: "TBD",
@@ -742,9 +717,8 @@ export const events: EventData[] = [
     name: "Legacy of Valor",
     description:
       "Tactical 5v5 Valorant team combat demanding razor aim, utility coordination, and clutch Spike-plant strategies.",
-    category: "Fun",
-    subCategory: "Esports",
-    taskLabel: "Task III · Arena",
+    category: "E-Gaming",
+    taskLabel: "Task IV · E-Gaming",
     entryMode: "Team",
     teamSizeHint: "Roster of 2–5 Players",
     date: "TBD",
@@ -765,9 +739,8 @@ export const events: EventData[] = [
     name: "Battle for Booyah",
     description:
       "Fast-paced battle-royale tournament rewarding squad rotations, sharp gunfights, and clutch survival to claim the Booyah crown.",
-    category: "Fun",
-    subCategory: "Esports",
-    taskLabel: "Task III · Arena",
+    category: "E-Gaming",
+    taskLabel: "Task IV · E-Gaming",
     entryMode: "Team",
     teamSizeHint: "4-Player Squad",
     date: "TBD",
@@ -807,7 +780,7 @@ export const events: EventData[] = [
   },
 ];
 
-export const categories: EventCategory[] = ["Technical", "Cultural", "Fun"];
+export const categories: EventCategory[] = ["Technical", "Cultural", "Fun", "E-Gaming"];
 
 export function getEventsByCategory(category: EventCategory): EventData[] {
   return events.filter((e) => e.category === category);
@@ -828,6 +801,7 @@ export function getEventStats() {
       Technical: getEventsByCategory("Technical").length,
       Cultural: getEventsByCategory("Cultural").length,
       Fun: getEventsByCategory("Fun").length,
+      "E-Gaming": getEventsByCategory("E-Gaming").length,
     },
   };
 }

@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   CalendarDays,
+  ChevronDown,
   Cpu,
   Flame,
   Gamepad2,
@@ -36,7 +37,6 @@ import {
   type CulturalTrack,
   type EventCategory,
   type EventData,
-  type FunTrack,
 } from "@/lib/events-data";
 import {
   FlameProvider,
@@ -54,13 +54,13 @@ const CATEGORY_ICON: Record<EventCategory, typeof Cpu> = {
   Technical: Cpu,
   Cultural: Music,
   Fun: Gamepad2,
+  "E-Gaming": Gamepad2,
 };
 
-type Track = "All" | CulturalTrack | FunTrack;
+type Track = "All" | CulturalTrack;
 
 const TRACKS: Partial<Record<EventCategory, Track[]>> = {
-  Cultural: ["All", "Dance", "Music", "Drama", "Literary", "Fashion", "Art"],
-  Fun: ["All", "Esports", "Arena"],
+  Cultural: ["All", "Dance", "Music", "Drama", "Literary", "Fashion"],
 };
 
 type CategoryFilter = "All" | EventCategory;
@@ -70,6 +70,7 @@ const TASKS: { id: CategoryFilter; numeral?: string; label: string }[] = [
   { id: "Technical", numeral: "I", label: "Technical" },
   { id: "Cultural", numeral: "II", label: "Cultural" },
   { id: "Fun", numeral: "III", label: "Fun & Arena" },
+  { id: "E-Gaming", numeral: "IV", label: "E-Gaming" },
 ];
 
 /** Stable per-event number so each scroll keeps its own torn edge and stains. */
@@ -178,6 +179,31 @@ const EventScroll = memo(function EventScroll({
     </article>
   );
 });
+
+/** One category, open until the visitor folds it away. */
+function EventSection({ task, list, onBrief }: {
+  task: (typeof TASKS)[number];
+  list: EventData[];
+  onBrief: (ev: EventData) => void;
+}) {
+  return (
+    <details open className={styles.group}>
+      <summary className={styles.groupHead}>
+        <span className={styles.numeral} aria-hidden="true">{task.numeral}</span>
+        <h2 className={styles.registryTitle}>{task.label}</h2>
+        <span className={styles.count}>{list.length}</span>
+        <ChevronDown size={22} className={styles.groupChevron} aria-hidden="true" />
+      </summary>
+      <ul className={styles.grid} aria-label={`${task.label} trials`}>
+        {list.map((ev) => (
+          <li key={ev.slug} className={styles.item}>
+            <EventScroll ev={ev} onBrief={onBrief} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /* ──────────────────────────────────────────────────────────────────
    The brief: the same scroll, unrolled.
@@ -356,6 +382,7 @@ export function EventsExperience() {
       return (
         item.name.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
         item.venue.toLowerCase().includes(q) ||
         (item.subCategory?.toLowerCase().includes(q) ?? false)
       );
@@ -531,23 +558,19 @@ export function EventsExperience() {
               </button>
             </div>
           ) : (
-            <motion.ul
+            <motion.div
               key={`${category}-${track}-${query.trim().length > 0 ? "q" : "all"}`}
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.22, ease: EASE }}
-              className={styles.grid}
-              aria-label="Trials"
             >
-              {filteredEvents.map((ev) => (
-                <li key={ev.slug} className={styles.item}>
-                  <EventScroll
-                    ev={ev}
-                    onBrief={openBrief}
-                  />
-                </li>
-              ))}
-            </motion.ul>
+              {TASKS.map((task) => {
+                const list = filteredEvents.filter((ev) => ev.category === task.id);
+                return list.length > 0 && (
+                  <EventSection key={task.id} task={task} list={list} onBrief={openBrief} />
+                );
+              })}
+            </motion.div>
           )}
         </main>
 
