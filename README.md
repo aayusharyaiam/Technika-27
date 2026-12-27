@@ -32,13 +32,15 @@ For a production preview, run `npm run build` followed by `npm start`.
 
 The Events page lists 34 competitions across Technical, Cultural, and Fun & Esports categories. Cultural events include an Art discipline, and Fun events can be filtered by Esports or Arena. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
 
-Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free; other events show their fee. BIT Patna students receive their festival passes offline through the college. The backend checks eligibility before each signup. Team registrations collect details for the leader and members; paid registrations redirect to payment. Confirmed events appear in the Dashboard and Common Room profile. The hackathon also links to Unstop.
+Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free. BIT Patna students receive their festival passes offline through the college. Confirmed registrations appear in the Dashboard and Common Room profile.
 
-The Events page loads eligibility and registered events together once per signed-in session on that page. Cards and event briefs share the result. Signup checks eligibility and saves the event in one database request, then the page updates the event in place.
+Event cards and briefs share the eligibility, prices, and registration state returned by `GET /event/registration-status`. They submit to `POST /event/:slug/register`, which checks eligibility and returns the Eventrr checkout URL for paid entries. **Complete payment** reopens a pending checkout. The Hackathon collects details for teams of 2–4, including the leader. Its Marauder’s Map link opens the Hackathon card.
+
+Paid registration uses active Eventrr tickets mapped in the backend’s `EVENTRR_EVENT_IDS`. The ticket script lists Poetry, Wall Painting, Pencil Sketching, and Art Attack at ₹149 each. Paid Hackathon registration requires an approved Eventrr ticket ID mapped under `hackathon`. Eligible BIT Patna teams can register free before that mapping is added.
 
 The alumni page displays the payment status saved in Supabase. **Refresh payment status** checks Eventrr on demand and updates the page in place. **Continue to payment** reuses the booking and its existing link while the link is valid. Eventrr webhooks and backend reconciliation update the saved status.
 
-For rollout, apply backend migrations `007_event_registrations.sql` and `008_optimize_event_eligibility.sql` and deploy the updated Technika backend. Set `NEXT_PUBLIC_API_URL` for the frontend deployment.
+For rollout, apply backend migrations `008_event_registrations.sql`, `009_event_fees.sql`, and `010_event_teams.sql` and deploy the updated Technika backend. Set `NEXT_PUBLIC_API_URL` for the frontend deployment.
 
 ## Accounts and Supabase
 

@@ -190,14 +190,14 @@ export function EventRegistration({ event }: { event: EventData }) {
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </button>
       ))}
-      {signedOut && !event.externalRegistrationUrl && (
+      {signedOut && (
         <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
           Sign in to register
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>
       )}
       {bitBlocked && !confirmed && <span>BIT Patna students only</span>}
-      {data && !confirmed && !bitBlocked && options.length === 0 && !event.externalRegistrationUrl && <span>Registration opening soon</span>}
+      {data && !confirmed && !bitBlocked && options.length === 0 && <span>Registration opening soon</span>}
       {form && !confirmed && (
         <RegistrationForm
           eventName={event.name}
@@ -211,12 +211,6 @@ export function EventRegistration({ event }: { event: EventData }) {
           onSubmit={(details) => void submit(details)}
           onClose={() => { setForm(null); setError(""); }}
         />
-      )}
-      {event.externalRegistrationUrl && (
-        <a href={event.externalRegistrationUrl} target="_blank" rel="noopener noreferrer" className={styles.registerLink}>
-          Register on Unstop
-          <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
-        </a>
       )}
       {error && !form && !confirmed && <p role="alert">{error}</p>}
     </div>

@@ -1,7 +1,6 @@
-import { getEventBySlug } from "./events-data";
-
 export type MapCategory = "technical" | "fun" | "cultural";
 export type EventStatus = "established" | "proposed";
+export const hackathonRegistrationUrl = "/events#hackathon";
 
 export type MapPosition = {
   x: number;
@@ -121,7 +120,7 @@ export const maraudersMapEvents: FestivalEvent[] = [
     status: "established",
     description: "Team-based hackathon to build and present solutions.",
     venueId: "wizarding-labs",
-    registrationUrl: getEventBySlug("hackathon")?.externalRegistrationUrl,
+    registrationUrl: hackathonRegistrationUrl,
   },
   { id: "robo-gladiators", name: "Robo Gladiators", category: "technical", status: "established", description: "Custom-built robotics competition.", venueId: "wizarding-labs" },
   { id: "startup-sphere", name: "Startup Sphere", category: "technical", status: "established", description: "Innovation, entrepreneurship, and startup pitching.", venueId: "wizarding-labs" },

@@ -521,10 +521,9 @@ function EventDetailPanel({
         <div>
           <dt><Info size={14} /> Registration</dt>
           <dd>
-            <Link href="/events" className="underline">Browse event registration</Link>
-            {event.registrationUrl && (
-              <small><a href={event.registrationUrl} target="_blank" rel="noopener noreferrer" className="underline">Register on Unstop</a></small>
-            )}
+            <Link href={event.registrationUrl ?? "/events"} className="underline">
+              {event.registrationUrl ? "View event registration" : "Browse event registration"}
+            </Link>
           </dd>
         </div>
       </dl>

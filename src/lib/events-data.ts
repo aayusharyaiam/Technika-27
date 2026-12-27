@@ -32,8 +32,6 @@ export interface EventData {
   requirements: string;
   /** Only BIT Patna students may register. */
   bitOnly?: true;
-  /** Published registration destination on an external platform. */
-  externalRegistrationUrl?: string;
 }
 
 export const events: EventData[] = [
@@ -60,8 +58,6 @@ export const events: EventData[] = [
     status: "Planning",
     requirements:
       "Participant laptops, valid ID card verification, Git/submission readiness",
-    externalRegistrationUrl:
-      "https://unstop.com/p/hackathon-birla-institute-of-technology-bit-mesra-patna-campus-1848793",
   },
   {
     id: 2,

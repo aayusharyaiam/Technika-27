@@ -109,6 +109,7 @@ const EventScroll = memo(function EventScroll({
 
   return (
     <article
+      id={ev.slug}
       className={styles.scroll}
       style={vars}
       onPointerMove={trackCardLight}
