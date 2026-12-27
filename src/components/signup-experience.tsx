@@ -674,7 +674,7 @@ export function SignupExperience({
     }
     if (passwordProblem) {
       setError(
-        "Choose a password of 12+ characters containing at least one letter and one number.",
+        "Choose a password of 8+ characters containing at least one letter and one number.",
       );
       return;
     }
@@ -1345,12 +1345,12 @@ export function SignupExperience({
                   autoComplete={
                     isNewPassword ? "new-password" : "current-password"
                   }
-                  minLength={isNewPassword ? 12 : 1}
+                  minLength={isNewPassword ? 8 : 1}
                   maxLength={72}
                   placeholder="Your secret key to the castle"
                   hint={
                     isNewPassword
-                      ? "12+ characters, including a letter and a number."
+                      ? "8+ characters, including a letter and a number."
                       : undefined
                   }
                   disabled={disabled}
@@ -1380,7 +1380,7 @@ export function SignupExperience({
                   name="confirmPassword"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={8}
                   maxLength={72}
                   placeholder={
                     isReset
