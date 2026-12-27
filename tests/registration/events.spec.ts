@@ -122,6 +122,28 @@ test("Competitive Programming offers solo entry even when the API advertises a t
   }) }]);
 });
 
+test("paid Hackathon teams open Eventrr checkout and can resume pending payment", async ({ page }) => {
+  const submissions = await signIn(page, null, { hackathon: 499 });
+  await page.goto("/events");
+  await expectAction(page, "hackathon", "Register · ₹499");
+  await page.getByRole("button", { name: "Register · ₹499: Hackathon", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Register for Hackathon" });
+  await expect(form.getByText("Team of 2–4, including you.")).toBeVisible();
+  await fillMember(page, "Member 2");
+  await form.getByRole("button", { name: "Pay ₹499", exact: true }).click();
+  await expect(page).toHaveURL(checkout);
+  await page.goto("/events");
+  await expectAction(page, "hackathon", "Complete payment");
+  await page.getByRole("button", { name: "Complete payment: Hackathon", exact: true }).click();
+  await expect(page).toHaveURL(checkout);
+  expect(submissions).toEqual([
+    { slug: "hackathon", body: expect.objectContaining({
+      entry: "team", members: [expect.objectContaining({ name: "Mira Finch" })],
+    }) },
+    { slug: "hackathon", body: {} },
+  ]);
+});
+
 test("BIT Patna students can register a Hackathon team for free", async ({ page }) => {
   const fees = Object.fromEntries(Object.keys(events).map((slug) => [slug, 0]));
   const submissions = await signIn(page, "all", fees);
