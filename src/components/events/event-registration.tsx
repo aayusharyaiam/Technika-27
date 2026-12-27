@@ -136,8 +136,10 @@ export function EventRegistration({ event }: { event: EventData }) {
   const status = data?.events[event.slug];
   // Older backends send only `eligible` (free for everyone eligible).
   const fee = data?.fees ? data.fees[event.slug] : data?.eligible ? 0 : undefined;
-  const teamFee = data?.teamFees?.[event.slug];
-  const size = data?.teams?.[event.slug];
+  // Event data can retire team entry before the API stops advertising it.
+  const soloOnly = event.entryMode === "Solo";
+  const teamFee = soloOnly ? undefined : data?.teamFees?.[event.slug];
+  const size = soloOnly ? undefined : data?.teams?.[event.slug];
   const feeOf = (entry?: Entry) => (entry === "team" ? teamFee : fee);
   const confirmed = status === "confirmed";
   const awaitingPayment = status === "pending_payment";
@@ -173,7 +175,9 @@ export function EventRegistration({ event }: { event: EventData }) {
   const options: { entry?: Entry; label: string }[] = [];
   // Older backends send only `eligible`, which is true for BIT Patna students.
   const bitBlocked = event.bitOnly && data && (data.access !== undefined ? data.access !== "all" : !data.eligible);
-  if (awaitingPayment && (fee !== undefined || teamFee !== undefined)) options.push({ label: "Complete payment" });
+  if (awaitingPayment && (event.slug === "competitive-programming" || fee !== undefined || teamFee !== undefined)) {
+    options.push({ label: "Complete payment" });
+  }
   if (teamFee !== undefined) {
     // Separate solo and team fees. Also shown while unpaid, to switch.
     if (fee !== undefined) options.push({ entry: "solo", label: `Solo · ${price(fee)}` });
