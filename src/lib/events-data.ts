@@ -5,10 +5,9 @@ export type CulturalTrack =
   | "Music"
   | "Drama"
   | "Literary"
-  | "Fashion"
-  | "Art";
+  | "Fashion";
 
-export type FunTrack = "Arena";
+export type FunTrack = "Arena" | "Art";
 
 export type EntryMode = "Solo" | "Duo" | "Team" | "Solo / Team";
 
@@ -347,7 +346,7 @@ export const events: EventData[] = [
     requirements: "Standard lab desktop session at CC-2",
   },
 
-  // ───────────────────────── TASK II · CULTURAL (13) ─────────────────────────
+  // ───────────────────────── TASK II · CULTURAL (10) ─────────────────────────
   {
     id: 15,
     slug: "solo-saga",
@@ -578,15 +577,16 @@ export const events: EventData[] = [
     status: "Planning",
     requirements: "Theme concept brief & runway music track",
   },
+  // ───────────────────────── TASK III · FUN & ARENA (6) · TASK IV · E-GAMING (3) ─────────────────────────
   {
     id: 25,
     slug: "wall-painting",
     name: "Wall Painting",
     description:
       "Turn a bare wall into a work of art in Technika's wall painting event.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo / Team",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -605,9 +605,9 @@ export const events: EventData[] = [
     name: "Pencil Sketching",
     description:
       "Bring an idea to life in graphite with line, shade, and detail.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -626,9 +626,9 @@ export const events: EventData[] = [
     name: "Art Attack",
     description:
       "A creative art event for makers who like to experiment with ideas and materials.",
-    category: "Cultural",
+    category: "Fun",
     subCategory: "Art",
-    taskLabel: "Task II · Cultural",
+    taskLabel: "Task III · Arena",
     entryMode: "Solo / Team",
     teamSizeHint: "To be announced",
     date: "TBD",
@@ -642,7 +642,6 @@ export const events: EventData[] = [
     requirements: "Rules and materials to be announced",
   },
 
-  // ───────────────────────── TASK III · FUN & ARENA (3) · TASK IV · E-GAMING (3) ─────────────────────────
   {
     id: 28,
     slug: "campus-quest",

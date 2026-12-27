@@ -22,7 +22,6 @@ For a production preview, run `npm run build` followed by `npm start`.
 | --- | --- |
 | `/`, `/timeline`, `/event-timeline` | Festival landing page and schedules |
 | `/registrations`, `/events` | Registration hub and event signups |
-| `/technical`, `/cultural`, `/esports` | Event track pages |
 | `/delegate`, `/delegate-registration`, `/delegate-group-registration`, `/accommodation` | Visiting delegation and accommodation information |
 | `/core`, `/devs` | Core committee and developers |
 | `/alumni`, `/merchandise`, `/marauders-map` | Alumni registry, merchandise, and festival map |
@@ -30,7 +29,7 @@ For a production preview, run `npm run build` followed by `npm start`.
 | `/register`, `/login`, `/reset-password` | Account creation, sign-in, and password recovery |
 | `/dashboard`, `/common-room` | Verified member dashboard and 3D common room |
 
-The Events page lists 33 competitions in four collapsible sections: Technical, Cultural, Fun & Arena, and E-Gaming. Cultural events include an Art discipline, and the E-Gaming section holds BGMI Blitz, Legacy of Valor, and Battle for Booyah. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
+The Events page lists 33 competitions in four collapsible sections, all open by default: Technical (14), Cultural (10), Fun & Arena (6), and E-Gaming (3). Fun & Arena includes Wall Painting, Pencil Sketching, and Art Attack. The E-Gaming section holds BGMI Blitz, Legacy of Valor, and Battle for Booyah. The tabs show one section at a time, and Cultural can also be filtered by discipline. Events and their categories are defined in `src/lib/events-data.ts`. Campus Quest is open to BIT Patna students only; its registration controls are hidden for users who are not eligible.
 
 Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free. BIT Patna students receive their festival passes offline through the college. Confirmed registrations appear in the Dashboard and Common Room profile.
 

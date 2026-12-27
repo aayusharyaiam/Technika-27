@@ -146,9 +146,9 @@ export const maraudersMapEvents: FestivalEvent[] = [
   { id: "ekanki", name: "Ekanki", category: "cultural", status: "established", description: "Theatre and storytelling.", venueId: "great-hall-of-arts" },
   { id: "fashion-insta", name: "Fashion Insta", category: "cultural", status: "established", description: "Fashion and stage-presentation showcase.", venueId: "great-hall-of-arts" },
   { id: "literary", name: "Literary", category: "cultural", status: "established", description: "Literary event focused on language, expression, and ideas.", venueId: "great-hall-of-arts" },
-  { id: "wall-painting", name: "Wall Painting", category: "cultural", status: "established", description: "Wall painting event.", venueId: "great-hall-of-arts" },
-  { id: "pencil-sketching", name: "Pencil Sketching", category: "cultural", status: "established", description: "Pencil sketching event.", venueId: "great-hall-of-arts" },
-  { id: "art-attack", name: "Art Attack", category: "cultural", status: "established", description: "Creative art event.", venueId: "great-hall-of-arts" },
+  { id: "wall-painting", name: "Wall Painting", category: "fun", status: "established", description: "Wall painting event.", venueId: "great-hall-of-arts" },
+  { id: "pencil-sketching", name: "Pencil Sketching", category: "fun", status: "established", description: "Pencil sketching event.", venueId: "great-hall-of-arts" },
+  { id: "art-attack", name: "Art Attack", category: "fun", status: "established", description: "Creative art event.", venueId: "great-hall-of-arts" },
 ];
 
 export function getMapVenue(venueId: string) {

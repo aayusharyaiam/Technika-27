@@ -60,7 +60,7 @@ const CATEGORY_ICON: Record<EventCategory, typeof Cpu> = {
 type Track = "All" | CulturalTrack;
 
 const TRACKS: Partial<Record<EventCategory, Track[]>> = {
-  Cultural: ["All", "Dance", "Music", "Drama", "Literary", "Fashion", "Art"],
+  Cultural: ["All", "Dance", "Music", "Drama", "Literary", "Fashion"],
 };
 
 type CategoryFilter = "All" | EventCategory;
