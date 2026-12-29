@@ -64,11 +64,13 @@ async function eventApi<T>(path: string, userId: string, init?: RequestInit & { 
 }
 
 const STATUS_TTL_MS = 60_000;
+/** A load that takes longer counts as failed, so it can be tried again. */
+const STATUS_TIMEOUT_MS = 20_000;
 
 /** Shared for a minute, so moving between pages does not ask again. */
 export const getRegistrationStatus = (userId: string) =>
   cached(`events:status:${userId}`, STATUS_TTL_MS, () =>
-    eventApi<RegistrationStatus>("/registration-status", userId));
+    eventApi<RegistrationStatus>("/registration-status", userId, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) }));
 
 export const getRegisteredEvents = (userId: string) =>
   cached(`events:registered:${userId}`, STATUS_TTL_MS, () =>

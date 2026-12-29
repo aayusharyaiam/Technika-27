@@ -186,3 +186,24 @@ test("paid cultural entries open Eventrr checkout and can resume pending payment
     }) },
   ]);
 });
+
+test("a failed load is retried without a page refresh, then offers Try again", async ({ page }) => {
+  await signIn(page, null, { poetry: 149 });
+  let failures = 1;
+  await page.route("https://registration-fixture.test/event/registration-status", (route) =>
+    route.request().method() === "GET" && failures-- > 0 ? route.abort() : route.fallback());
+  const card = page.locator("article#poetry");
+  const register = card.getByRole("button", { name: "Register · ₹149: Poetry", exact: true });
+
+  await page.goto("/events");
+  await expect(register).toBeVisible();
+  expect(failures).toBeLessThan(1);
+
+  failures = Infinity;
+  await page.reload();
+  const again = card.getByRole("button", { name: "Try again", exact: true });
+  await expect(again).toBeEnabled();
+  failures = 0;
+  await again.click();
+  await expect(register).toBeVisible();
+});
