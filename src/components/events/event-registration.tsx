@@ -12,6 +12,9 @@ import { isValidName, isValidPhone, normalizePhone } from "@/lib/input-safety";
 import { RegistrationForm, type Contact } from "./registration-form";
 import styles from "./events-experience.module.css";
 
+/** Automatic tries before "Try again" is shown. */
+const LOAD_TRIES = 3;
+
 const RegistrationContext = createContext<{
   data: RegistrationStatus | null;
   signedOut: boolean;
@@ -19,7 +22,9 @@ const RegistrationContext = createContext<{
   /** Saved at signup, used so solo events don't ask again. */
   contact: Contact;
   register: (slug: string, details?: Registration) => Promise<void>;
-}>({ data: null, signedOut: false, email: "", contact: { name: "", phone: "", college: "" }, register: async () => {} });
+  failed: boolean;
+  retry: () => void;
+}>({ data: null, failed: false, retry: () => {}, signedOut: false, email: "", contact: { name: "", phone: "", college: "" }, register: async () => {} });
 
 export function EventRegistrationProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -71,16 +76,39 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
 
   useEffect(() => {
     if (!userId) return;
-    const controller = new AbortController();
-    getRegistrationStatus(userId)
-      .then((status) => {
-        if (!controller.signal.aborted) setData(status);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
+    let active = true;
+    void (async () => {
+      for (let i = 0; i < LOAD_TRIES; i++) {
+        if (i > 0) await new Promise((resolve) => setTimeout(resolve, i * 1500));
+        if (!active) return;
+        try {
+          const status = await getRegistrationStatus(userId);
+          if (active) setData(status);
+          return;
+        } catch {
+          // Try again below.
+        }
+      }
+      if (active) setError(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, [userId, attempt]);
+
+  function retry() {
+    setError(false);
+    setAttempt((value) => value + 1);
+  }
+
+  // Back from the payment page: the browser may restore this page as it was.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) retry();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   async function register(slug: string, details?: Registration) {
     if (!userId) return;
@@ -93,7 +121,7 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
   }
 
   return (
-    <RegistrationContext.Provider value={{ data, signedOut: !checkingAccount && !userId, email, contact, register }}>
+    <RegistrationContext.Provider value={{ data, failed: error, retry, signedOut: !checkingAccount && !userId, email, contact, register }}>
       <div className={styles.registrationNotice}>
         {checkingAccount ? <p role="status">Checking your account…</p> : !userId ? (
           <p>
@@ -103,7 +131,7 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
         ) : error ? (
           <p role="status">
             Could not load event registration.{" "}
-            <button type="button" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>
+            <button type="button" onClick={retry}>
               Try again
             </button>
           </p>
@@ -125,7 +153,7 @@ function RegistrationSession({ userId, email, checkingAccount, defaultContact, c
 const inr = (rupees: number) => `₹${rupees.toLocaleString("en-IN")}`;
 
 export function EventRegistration({ event }: { event: EventData }) {
-  const { data, signedOut, email, contact, register } = useContext(RegistrationContext);
+  const { data, failed, retry, signedOut, email, contact, register } = useContext(RegistrationContext);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState<{ entry?: Entry } | null>(null);
@@ -191,6 +219,12 @@ export function EventRegistration({ event }: { event: EventData }) {
           <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </button>
       ))}
+      {!data && !signedOut && (
+        <button type="button" className={styles.registerLink} disabled={!failed} onClick={retry}>
+          {failed ? "Try again" : "Loading…"}
+          <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
+        </button>
+      )}
       {signedOut && (
         <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
           Sign in to register
