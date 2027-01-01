@@ -8,8 +8,8 @@ export type RegisteredEvents = Record<string, string>;
 /** Backend rules: BIT Patna = all events free; paid alumni/delegate pass = solo events free. */
 export type FreeAccess = "all" | "solo" | null;
 
-/** For events with separate solo (per participant) and team fees. */
-export type Entry = "solo" | "team";
+/** For events with separate solo (per participant) and team fees. "stay" = solo with accommodation. */
+export type Entry = "solo" | "team" | "stay";
 
 /** Including the leader; `solo` = may also be entered alone. */
 export type TeamSize = { min: number; max: number; solo?: boolean };
@@ -29,6 +29,8 @@ export type RegistrationStatus = {
   fees?: Record<string, number>;
   /** Team fee, only for events that have a separate one; `fees` is then the solo fee. */
   teamFees?: Record<string, number>;
+  /** Solo entry with accommodation, only for events that offer it and users who may book it. */
+  stayFees?: Record<string, number>;
   /** Events that take teams; missing = solo only. */
   teams?: Record<string, TeamSize>;
   /** Older backends: free registration allowed. */

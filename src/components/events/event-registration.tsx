@@ -164,8 +164,9 @@ export function EventRegistration({ event }: { event: EventData }) {
   // Event data can retire team entry before the API stops advertising it.
   const soloOnly = event.entryMode === "Solo";
   const teamFee = soloOnly ? undefined : data?.teamFees?.[event.slug];
+  const stayFee = data?.stayFees?.[event.slug];
   const size = soloOnly ? undefined : data?.teams?.[event.slug];
-  const feeOf = (entry?: Entry) => (entry === "team" ? teamFee : fee);
+  const feeOf = (entry?: Entry) => (entry === "team" ? teamFee : entry === "stay" ? stayFee : fee);
   const confirmed = status === "confirmed";
   const awaitingPayment = status === "pending_payment";
 
@@ -189,9 +190,9 @@ export function EventRegistration({ event }: { event: EventData }) {
   function onRegister(entry?: Entry) {
     if (awaitingPayment && !entry) return void submit();
     const saved = { name: contact.name.trim(), phone: normalizePhone(contact.phone), college: contact.college.trim() };
-    const solo = entry === "solo" || !size;
+    const solo = entry === "solo" || entry === "stay" || !size;
     if (solo && isValidName(saved.name) && isValidPhone(saved.phone) && saved.college.length > 1) {
-      return void submit({ entry: "solo", ...saved });
+      return void submit({ entry: entry ?? "solo", ...saved });
     }
     setError("");
     setForm({ entry });
@@ -206,6 +207,7 @@ export function EventRegistration({ event }: { event: EventData }) {
   if (teamFee !== undefined) {
     // Separate solo and team fees. Also shown while unpaid, to switch.
     if (fee !== undefined) options.push({ entry: "solo", label: `Solo · ${price(fee)}` });
+    if (stayFee !== undefined) options.push({ entry: "stay", label: `Solo + Accommodation · ${price(stayFee)}` });
     options.push({ entry: "team", label: `Team · ${price(teamFee)}` });
   } else if (fee !== undefined && !awaitingPayment) {
     options.push({ label: fee === 0 ? "Register free" : `Register · ${inr(fee)}` });
