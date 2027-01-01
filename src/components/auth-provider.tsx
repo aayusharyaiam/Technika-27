@@ -4,13 +4,12 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
-import { readProfile } from "@/lib/profile";
+import { ensureOwnProfile, readProfile } from "@/lib/profile";
 import { dropCached } from "@/lib/request-cache";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
 import { houseFromValue, type House } from "@/lib/houses";
 import { isBitMesraEmail } from "@/lib/bit-email";
 import { useHouse } from "./house-provider";
-import { assignHouseIfUnassigned } from "@/lib/assign-house";
 import { computeEntitlements, type Entitlements } from "@/lib/entitlements";
 
 type AuthContextValue = {
@@ -54,56 +53,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value: User,
     ): Promise<{ house: House; isBit: boolean }> => {
       const computedIsBit = isBitMesraEmail(value.email);
-      const metadataHouse = (): House =>
-        houseFromValue(value.user_metadata?.house) || "default";
 
-      // The profiles row is the source of truth. Metadata is retained only as
-      // a compatibility fallback for older accounts that predate that row.
+      // The profiles row (managed by server-side RPCs) is the sole source of truth.
+      // Never trust client-editable user_metadata for house or BIT eligibility.
       if (client) {
         const data = await readProfile(value.id);
-        const isBit = computedIsBit || data?.is_bit === true;
+        const profileHouse = houseFromValue(data?.house);
+        const hasCanonicalHouse = Boolean(
+          profileHouse && profileHouse !== "default",
+        );
+        const needsSync =
+          !data ||
+          !hasCanonicalHouse ||
+          typeof data.is_bit !== "boolean" ||
+          data.is_bit !== computedIsBit;
 
-        // Repair `is_bit` on verified BIT student emails even if an earlier row stored false
-        if (computedIsBit && (!data || data.is_bit !== true)) {
+        if (needsSync) {
           try {
-            if (data) {
-              await client
-                .from("profiles")
-                .update({ is_bit: true })
-                .eq("id", value.id);
-            } else {
-              await client.from("profiles").upsert(
-                {
-                  id: value.id,
-                  full_name:
-                    (value.user_metadata?.full_name as string) ||
-                    (value.user_metadata?.display_name as string) ||
-                    value.email?.split("@")[0] ||
-                    "Wizard",
-                  college: (value.user_metadata?.college as string) || "",
-                  phone: (value.user_metadata?.phone as string) || "",
-                  is_bit: true,
-                },
-                { onConflict: "id" },
-              );
-            }
+            const ensured = await ensureOwnProfile();
+            const ensuredHouse = houseFromValue(ensured.house);
+            return {
+              house:
+                ensuredHouse && ensuredHouse !== "default"
+                  ? ensuredHouse
+                  : "default",
+              isBit: computedIsBit || ensured.is_bit === true,
+            };
           } catch {
-            /* best-effort sync */
+            /* Fall back to existing read-only row if RPC is temporarily unavailable */
           }
         }
 
-        const profileHouse = houseFromValue(data?.house);
-        if (profileHouse && profileHouse !== "default") return { house: profileHouse, isBit };
-
-        // If no canonical house is assigned, assign one on first login
-        const { house: assignedHouse } = await assignHouseIfUnassigned(
-          value.id,
-        );
-        if (assignedHouse && assignedHouse !== "default") return { house: assignedHouse, isBit };
-        return { house: metadataHouse(), isBit };
+        return {
+          house: hasCanonicalHouse && profileHouse ? profileHouse : "default",
+          isBit: computedIsBit || data?.is_bit === true,
+        };
       }
 
-      return { house: metadataHouse(), isBit: computedIsBit };
+      return { house: "default", isBit: computedIsBit };
     };
 
     const apply = async (value: User | null, updated = false) => {
@@ -129,7 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ).catch(() => {
         if (currentRequest === requestId) currentId = null; // try again on the next auth event
         return {
-          house: houseFromValue(verifiedUser.user_metadata?.house) || "default" as House,
+          house: "default" as House,
           isBit: isBitMesraEmail(verifiedUser.email),
         };
       });

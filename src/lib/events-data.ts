@@ -71,7 +71,7 @@ export const events: EventData[] = [
     date: "TBD",
     time: "TBD",
     venue: "CC-1 / CC-2",
-    expectedParticipants: "50–500 (Offline / Online)",
+    expectedParticipants: "50–500 (Online)",
     highlights: [
       "Timed algorithmic problem solving against a live leaderboard",
       "Workstations equipped with standard compilers & judge access",

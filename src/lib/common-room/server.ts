@@ -5,16 +5,16 @@ import type { AssignedHouse, MembersResult, RoomAccess } from "./types";
 
 export async function loadRoomMembers(client: SupabaseClient, house: AssignedHouse, page: number): Promise<MembersResult> {
   try {
-    // ponytail: legacy house strings require a wildcard scan; normalize/index the column
-    // through a separately approved migration if directory scale warrants it.
-    const { data, error } = await client.from("profiles").select("full_name,house")
-      .ilike("house", `%${house}%`).order("full_name", { nullsFirst: false }).order("id")
-      .range(page * 24, page * 24 + 24);
+    // Uses the narrow SECURITY DEFINER RPC so public.profiles stays private
+    // and only non-PII (full_name, house) for the caller's own house is returned.
+    const { data, error } = await client.rpc("get_common_room_members", {
+      p_page: page,
+    });
     if (error) throw error;
-    const rows = data || [];
+    const rows = Array.isArray(data) ? data : [];
     return { status: "ready", house, nextPage: rows.length > 24 && page < 1000 ? page + 1 : null,
-      members: rows.slice(0, 24).filter((row) => houseFromValue(row.house) === house).map((row) => ({
-        name: typeof row.full_name === "string" && row.full_name.trim() ? row.full_name.trim() : "House member", house,
+      members: rows.slice(0, 24).filter((row) => houseFromValue(row?.house) === house).map((row) => ({
+        name: typeof row?.full_name === "string" && row.full_name.trim() ? row.full_name.trim() : "House member", house,
       })),
     };
   } catch {

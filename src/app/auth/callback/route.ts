@@ -7,15 +7,9 @@ import {
   RECOVERY_COOKIE_NAME,
   sanitizeNextPath,
 } from "@/lib/auth/session-state";
-import { isBitMesraEmail } from "@/lib/bit-email";
-import { houseFromValue } from "@/lib/houses";
 
 function resolveBaseOrigin(request: NextRequest): string {
   return resolveServerAuthOrigin(request.nextUrl.origin, request.headers);
-}
-
-function metaText(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
 }
 
 /**
@@ -120,43 +114,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Only once email is verified by Supabase, ensure the profiles record & `is_bit` exist
-  // without altering an already-assigned house.
+  // Only once email is verified by Supabase, ensure the profiles row, balanced
+  // house, and authoritative `is_bit` exist via the server-side RPC.
   try {
-    const { data: existingProfile } = await supabase
-      .from("profiles")
-      .select("full_name, college, phone, house, is_bit")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-    const fullName =
-      metaText(existingProfile?.full_name) ||
-      metaText(meta.full_name) ||
-      metaText(meta.display_name) ||
-      metaText(meta.name) ||
-      user.email?.split("@")[0] ||
-      "Wizard";
-    const college =
-      metaText(existingProfile?.college) || metaText(meta.college);
-    const phone = metaText(existingProfile?.phone) || metaText(meta.phone);
-    const preservedHouse =
-      houseFromValue(existingProfile?.house) || houseFromValue(meta.house);
-    const isBit = isBitMesraEmail(user.email);
-
-    await supabase.from("profiles").upsert(
-      {
-        id: user.id,
-        full_name: fullName,
-        college,
-        phone,
-        ...(preservedHouse && preservedHouse !== "default"
-          ? { house: preservedHouse }
-          : {}),
-        is_bit: isBit,
-      },
-      { onConflict: "id" },
-    );
+    await supabase.rpc("ensure_own_profile");
   } catch {
     /* best-effort profile sync after verification */
   }

@@ -34,7 +34,7 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { buildAuthCallbackUrl } from "@/lib/auth/redirect-url";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
-import { isBitMesraEmail } from "@/lib/bit-email";
+import { ensureOwnProfile } from "@/lib/profile";
 import {
   INPUT_LIMITS,
   checkNewPassword,
@@ -162,87 +162,17 @@ function normalizeHouse(value: unknown): CanonicalHouse | null {
 }
 
 /**
- * Evenly and randomly distributes house assignment across the 4 canonical houses:
- * gryffindor, slytherin, ravenclaw, hufflepuff.
+ * Resolves the caller's house via the server-side `ensure_own_profile` RPC,
+ * which assigns a balanced random house once and never reads client metadata.
  */
-async function getBalancedHouse(
-  client: SupabaseBrowserClient,
-): Promise<CanonicalHouse> {
+async function resolveHouse(userId: string): Promise<CanonicalHouse | null> {
   try {
-    const { data, error } = await client.from("profiles").select("house");
-
-    if (!error && Array.isArray(data)) {
-      const counts: Record<CanonicalHouse, number> = {
-        gryffindor: 0,
-        slytherin: 0,
-        ravenclaw: 0,
-        hufflepuff: 0,
-      };
-
-      for (const row of data) {
-        const h = normalizeHouse(row?.house);
-        if (h && h in counts) {
-          counts[h]++;
-        }
-      }
-
-      const minCount = Math.min(
-        counts.gryffindor,
-        counts.slytherin,
-        counts.ravenclaw,
-        counts.hufflepuff,
-      );
-
-      const candidates = HOUSES.filter((h) => counts[h] === minCount);
-      if (candidates.length > 0) {
-        return candidates[Math.floor(Math.random() * candidates.length)];
-      }
-    }
+    const profile = await ensureOwnProfile();
+    if (profile.id !== userId) return null;
+    return normalizeHouse(profile.house);
   } catch (err) {
-    console.warn("Could not determine balanced house from profiles:", err);
-  }
-
-  return HOUSES[Math.floor(Math.random() * HOUSES.length)];
-}
-
-async function resolveHouse(
-  client: SupabaseBrowserClient,
-  userId: string,
-): Promise<CanonicalHouse> {
-  try {
-    const { data } = await client
-      .from("profiles")
-      .select("house")
-      .eq("id", userId)
-      .maybeSingle();
-    const existing = normalizeHouse(data?.house);
-    if (existing) return existing;
-  } catch (err) {
-    console.warn("Could not read profile house:", err);
-  }
-
-  const assigned = await getBalancedHouse(client);
-  try {
-    await client
-      .from("profiles")
-      .upsert({ id: userId, house: assigned }, { onConflict: "id" });
-  } catch {
-    /* best-effort */
-  }
-
-  return assigned;
-}
-
-async function syncHouseMetadata(
-  client: SupabaseBrowserClient,
-  house: CanonicalHouse,
-  currentMetaHouse: unknown,
-) {
-  if (currentMetaHouse === house) return;
-  try {
-    await client.auth.updateUser({ data: { house } });
-  } catch {
-    /* metadata sync is best-effort */
+    console.warn("Could not resolve profile house:", err);
+    return null;
   }
 }
 
@@ -510,14 +440,14 @@ export function SignupExperience({
 
   /** Reads the house the database assigned, announces it, then redirects. */
   const sortAndEnter = async (
-    client: SupabaseBrowserClient,
+    _client: SupabaseBrowserClient,
     userId: string,
     knownHouse: unknown,
     delay: number,
   ) => {
+    void _client;
     setLeaving(true);
-    const house =
-      normalizeHouse(knownHouse) || (await resolveHouse(client, userId));
+    const house = normalizeHouse(knownHouse) || (await resolveHouse(userId));
     if (!mounted.current) return;
 
     const target = pickedLanding.current
@@ -525,9 +455,6 @@ export function SignupExperience({
       : resolveLandingPath();
 
     if (isSignup || target === "/common-room") {
-      if (!isSignup) {
-        void syncHouseMetadata(client, house, knownHouse);
-      }
       const controller = new AbortController();
       verification.current = controller;
       const timeout = setTimeout(() => controller.abort(), 30_000);
@@ -568,7 +495,6 @@ export function SignupExperience({
         setMessage(
           "Your registration is confirmed. Your acceptance letter is ready.",
         );
-        void syncHouseMetadata(client, verifiedHouse, knownHouse);
         (onSignupSuccess ?? beginArrival)(participant);
       } catch (err) {
         console.warn("[signup] arrival verification failed:", err);
@@ -593,6 +519,11 @@ export function SignupExperience({
       return;
     }
 
+    if (!house) {
+      setLeaving(false);
+      throw new Error("Could not verify your assigned house. Please try again.");
+    }
+
     setAssignedHouse(house);
     setHouse(house);
     setHatMood("revealed");
@@ -601,7 +532,6 @@ export function SignupExperience({
     setMessage(
       `${houseThemes[house].name} welcomes you! ${houseThemes[house].motto}`,
     );
-    void syncHouseMetadata(client, house, knownHouse);
 
     timerRef.current = setTimeout(() => {
       window.location.assign(target);
@@ -726,8 +656,6 @@ export function SignupExperience({
         );
         setHatSubtext(msg);
       } else if (isSignup) {
-        const chosenHouse = await getBalancedHouse(client);
-        const isBit = isBitMesraEmail(email);
         void import("./acceptance-letter").catch(() => {});
         const { data: signUpData, error: signUpErr } = await client.auth.signUp(
           {
@@ -740,8 +668,6 @@ export function SignupExperience({
                 name,
                 college,
                 phone,
-                house: chosenHouse,
-                is_bit: isBit,
               },
               emailRedirectTo: buildAuthCallbackUrl("/dashboard"),
             },
@@ -775,23 +701,17 @@ export function SignupExperience({
         }
 
         if (signUpData.session && signUpData.user) {
+          let ensuredHouse: CanonicalHouse | null = null;
           try {
-            await client.from("profiles").upsert(
-              {
-                id: signUpData.user.id,
-                full_name: name,
-                college,
-                phone,
-                house: chosenHouse,
-                is_bit: isBit,
-              },
-              { onConflict: "id" },
-            );
+            const ensured = await ensureOwnProfile();
+            if (ensured.id === signUpData.user.id) {
+              ensuredHouse = normalizeHouse(ensured.house);
+            }
           } catch {
-            /* best-effort sync after verified registration */
+            /* sortAndEnter verifies the saved profile via /api/common-room/arrival */
           }
 
-          await sortAndEnter(client, signUpData.user.id, chosenHouse, 1800);
+          await sortAndEnter(client, signUpData.user.id, ensuredHouse, 1800);
         } else {
           setPendingVerificationEmail(email);
           setMessage(
@@ -854,74 +774,13 @@ export function SignupExperience({
           throw new Error("Email not confirmed");
         }
 
-        const isBit = isBitMesraEmail(authData.user.email || email);
-
-        let userHouse: CanonicalHouse | null = null;
-        let hasCanonicalHouse = false;
-        let storedIsBit: boolean | null = null;
-        let hasProfileRow = false;
-        try {
-          const { data: prof } = await client
-            .from("profiles")
-            .select("house, is_bit")
-            .eq("id", authData.user.id)
-            .maybeSingle();
-          hasProfileRow = Boolean(prof);
-          storedIsBit = typeof prof?.is_bit === "boolean" ? prof.is_bit : null;
-          userHouse = normalizeHouse(prof?.house);
-          hasCanonicalHouse = Boolean(userHouse);
-        } catch {
-          // ignore
+        const ensured = await ensureOwnProfile();
+        if (ensured.id !== authData.user.id) {
+          throw new Error("Could not verify your account profile. Please try again.");
         }
-
+        const userHouse = normalizeHouse(ensured.house);
         if (!userHouse) {
-          userHouse = normalizeHouse(authData.user.user_metadata?.house);
-        }
-
-        if (!userHouse) {
-          userHouse = await getBalancedHouse(client);
-        }
-
-        const effectiveIsBit = isBit || storedIsBit === true;
-        if (
-          !hasProfileRow ||
-          !hasCanonicalHouse ||
-          storedIsBit === null ||
-          (isBit && storedIsBit !== true)
-        ) {
-          try {
-            if (hasProfileRow) {
-              await client
-                .from("profiles")
-                .update({
-                  ...(hasCanonicalHouse ? {} : { house: userHouse }),
-                  is_bit: effectiveIsBit,
-                })
-                .eq("id", authData.user.id);
-            } else {
-              await client.from("profiles").upsert(
-                {
-                  id: authData.user.id,
-                  full_name:
-                    (authData.user.user_metadata?.full_name as string) ||
-                    (authData.user.user_metadata?.display_name as string) ||
-                    authData.user.email?.split("@")[0] ||
-                    "Wizard",
-                  college:
-                    (authData.user.user_metadata?.college as string) || "",
-                  phone: (authData.user.user_metadata?.phone as string) || "",
-                  house: userHouse,
-                  is_bit: effectiveIsBit,
-                },
-                { onConflict: "id" },
-              );
-            }
-            await client.auth.updateUser({
-              data: { house: userHouse, is_bit: effectiveIsBit },
-            });
-          } catch {
-            /* best-effort sync */
-          }
+          throw new Error("Could not verify your assigned house. Please try again.");
         }
 
         setAssignedHouse(userHouse);
