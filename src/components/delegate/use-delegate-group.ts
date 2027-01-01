@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { delegateApi, DelegateApiError, isAbortError } from "@/lib/delegate/api";
 import { delegateConfig, ROOM_ID_PATTERN, sanitizeRoomId } from "@/lib/delegate/config";
+import { forgetInvite, inviteUrl, readInvite } from "@/lib/delegate/invite";
 import { runPayment } from "@/lib/delegate/payment";
 import { readDelegateProfile, readRecordedRoomId, roomCache } from "@/lib/delegate/records";
 import { roomRoleFor, type DelegateRoom } from "@/lib/delegate/status";
@@ -35,8 +36,8 @@ const errorMessage = (error: unknown, fallback: string) =>
  *  - Supabase auth tokens and a Supabase `delegate_registrations` read in
  *    place of the Firestore room-recovery fallback;
  *  - a single status request per refresh (2K25 made two identical calls);
- *  - polling that pauses in background tabs, never overlaps itself and stops
- *    on unmount / sign-out;
+ *  - no polling: the member list updates when the user presses Refresh;
+ *  - invite links that open the join form with the room code filled in;
  *  - stale responses ignored after the user or room changes;
  *  - one payment at a time and safe, https-only gateway URLs.
  */
@@ -64,7 +65,6 @@ export function useDelegateGroup() {
   const pendingRoomRef = useRef({ roomId: "", ts: 0 });
   const userRef = useRef({ id: userId, email: userEmail });
   const awaitingGatewayRef = useRef(false);
-  const pollRef = useRef({ delay: delegateConfig.roomPollMs as number, seen: "" });
 
   useEffect(() => {
     userRef.current = { id: userId, email: userEmail };
@@ -82,9 +82,6 @@ export function useDelegateGroup() {
 
   const enterRoom = useCallback((next: DelegateRoom, role: "owner" | "member") => {
     setMembership({ isOwner: role === "owner", isMember: role === "member", roomId: next.roomId });
-    // Someone joined, left or paid: go back to checking often.
-    const seen = JSON.stringify(next);
-    if (seen !== pollRef.current.seen) pollRef.current = { delay: delegateConfig.roomPollMs, seen };
     setRoom(next);
     roomCache.write({ uid: userRef.current.id, roomId: next.roomId, role });
   }, []);
@@ -181,6 +178,7 @@ export function useDelegateGroup() {
 
   // Initial load for the signed-in user.
   useEffect(() => {
+    const invited = readInvite(); // also for guests: kept while they sign in
     if (!userId) return;
     const controller = new AbortController();
     const { signal } = controller;
@@ -197,7 +195,9 @@ export function useDelegateGroup() {
         name: prev.name || profile.name,
         phone: prev.phone || profile.phone,
         college: prev.college || profile.college,
+        roomId: prev.roomId || invited,
       }));
+      if (invited) setMode("join");
       try {
         await refreshStatus(signal);
       } catch (err) {
@@ -212,43 +212,25 @@ export function useDelegateGroup() {
     return () => controller.abort();
   }, [userId, userEmail, refreshStatus]);
 
-  // While in a room, poll so members notice when the owner deletes it or pays.
+  // The member list changes only when the user presses Refresh. The one
+  // exception: coming back from the payment page re-checks the payment.
   useEffect(() => {
     if (!userId || !membership.roomId) return;
     const controller = new AbortController();
-    const tick = async () => {
-      if (document.hidden || refreshingRef.current || busyRef.current) return;
-      refreshingRef.current = true;
-      try {
-        await refreshStatus(controller.signal);
-      } catch {
-        /* transient errors: try again on the next tick */
-      } finally {
-        refreshingRef.current = false;
-      }
-    };
-    let timer = 0;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        pollRef.current.delay = Math.min(pollRef.current.delay * 1.5, delegateConfig.roomPollMaxMs);
-        await tick(); // resets the delay if the room changed
-        if (!controller.signal.aborted) schedule();
-      }, pollRef.current.delay);
-    };
-    pollRef.current.delay = delegateConfig.roomPollMs;
-    schedule();
     const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      if (awaitingGatewayRef.current) awaitingGatewayRef.current = false;
-      pollRef.current.delay = delegateConfig.roomPollMs;
-      void tick();
-      schedule();
+      if (document.visibilityState !== "visible" || !awaitingGatewayRef.current) return;
+      if (refreshingRef.current || busyRef.current) return;
+      awaitingGatewayRef.current = false;
+      refreshingRef.current = true;
+      refreshStatus(controller.signal)
+        .catch(() => undefined) // Refresh is still there
+        .finally(() => {
+          refreshingRef.current = false;
+        });
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       controller.abort();
-      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId, membership.roomId, refreshStatus]);
@@ -343,6 +325,7 @@ export function useDelegateGroup() {
             college: cleaned.college,
             roomId: typedRoomId,
           });
+          forgetInvite();
           markPendingRoom(roomId);
           setMembership({ isOwner: false, isMember: true, roomId });
           roomCache.write({ uid: userRef.current.id, roomId, role: "member" });
@@ -399,7 +382,7 @@ export function useDelegateGroup() {
           await refreshWithRetry();
         } else if (outcome === "new-tab") {
           awaitingGatewayRef.current = true;
-          setNotice("Complete the payment in the new tab, then return here — the room updates automatically.");
+          setNotice("Complete the payment in the new tab, then return here — your passes are then confirmed.");
         }
       }, "Failed to start the payment. Please try again."),
     [membership.isOwner, membership.roomId, refreshWithRetry, run],
@@ -413,31 +396,32 @@ export function useDelegateGroup() {
   const copyTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
-  const copyRoomId = useCallback(async () => {
+  const copyInvite = useCallback(async () => {
     if (!membership.roomId) return;
     try {
-      await navigator.clipboard.writeText(membership.roomId);
+      await navigator.clipboard.writeText(inviteUrl(membership.roomId));
       setCopied(true);
       window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      setError("Copy failed. Please copy the room code manually.");
+      setError("Copy failed. Please share the room code instead.");
     }
   }, [membership.roomId]);
 
-  const shareRoomId = useCallback(async () => {
+  const shareInvite = useCallback(async () => {
     if (!membership.roomId) return;
-    const text = `Join my Technika '27 delegate room: ${membership.roomId}`;
+    const text = `Join my Technika '27 delegate group (room code ${membership.roomId}):`;
+    const url = inviteUrl(membership.roomId);
     if (typeof navigator.share === "function") {
       try {
-        await navigator.share({ title: "Technika '27 delegate room", text });
+        await navigator.share({ title: "Technika '27 delegate group", text, url });
       } catch {
         /* share sheet dismissed */
       }
       return;
     }
-    await copyRoomId();
-  }, [copyRoomId, membership.roomId]);
+    await copyInvite();
+  }, [copyInvite, membership.roomId]);
 
   const phase = authLoading ? "auth" : !user ? "guest" : !ready ? "loading" : "ready";
 
@@ -467,7 +451,7 @@ export function useDelegateGroup() {
     deleteRoom,
     pay,
     refreshRoom,
-    copyRoomId,
-    shareRoomId,
+    copyInvite,
+    shareInvite,
   };
 }
