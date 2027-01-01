@@ -111,7 +111,7 @@ export function RegistrationForm({ eventName, email, contact, size, entry, submi
     const form = new FormData(e.currentTarget);
     const leader = readPerson(form, "", type === "team" ? "Team leader" : "Your details");
     if (typeof leader === "string") return setProblem(leader);
-    if (type === "solo") {
+    if (type !== "team") {
       setProblem("");
       return onSubmit({ entry: type, ...leader });
     }
