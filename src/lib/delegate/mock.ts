@@ -80,6 +80,11 @@ export async function mockDelegateRequest(
     });
   }
 
+  if (method === "GET" && path === "/delegate/qr") {
+    if (me?.status !== "confirmed") return res(403, { message: "Payment not confirmed" });
+    return res(200, { qrData: `MOCK-${identity.userId}`, ticketId: `mock_${identity.userId}`, name: details.name });
+  }
+
   if (method === "GET" && path.startsWith("/delegate/status/room/")) {
     const roomId = decodeURIComponent(path.split("/").pop() || "");
     const room = state.rooms[roomId];
