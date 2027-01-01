@@ -25,7 +25,7 @@ import styles from "@/components/alumni-registry.module.css";
 import { delegateConfig, groupPayableCount } from "@/lib/delegate/config";
 import { DelegateTicket } from "./delegate-ticket";
 import type { DelegateMember } from "@/lib/delegate/status";
-import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
+import { DelegateChamber, Letter, Parchment, ParchmentNotice, StatusUnavailable, WaxSeal } from "./delegate-chamber";
 import { useDelegateGroup, type GroupMode } from "./use-delegate-group";
 import { sanitizePhoneInput, sanitizeTextInput } from "./validation";
 import ds from "./delegate.module.css";
@@ -315,6 +315,8 @@ function GroupDesk() {
           >
             Sign in with your verified account to create or join a group room.
           </ParchmentNotice>
+        ) : phase === "failed" ? (
+          <StatusUnavailable onRetry={group.retryLoad} />
         ) : membership.roomId ? (
           <RoomActions group={group} />
         ) : group.blocked ? (

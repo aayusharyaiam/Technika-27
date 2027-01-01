@@ -8,6 +8,7 @@ import { forgetInvite, inviteUrl, readInvite } from "@/lib/delegate/invite";
 import { runPayment } from "@/lib/delegate/payment";
 import { readDelegateProfile, readRecordedRoomId, roomCache } from "@/lib/delegate/records";
 import { roomRoleFor, type DelegateRoom } from "@/lib/delegate/status";
+import { loadUserStatus, withRetries } from "@/lib/delegate/user-status";
 import { validateDetails, type DetailErrors } from "./validation";
 
 export type GroupMode = "create" | "join";
@@ -47,6 +48,9 @@ export function useDelegateGroup() {
   const userEmail = user?.email || "";
 
   const [ready, setReady] = useState(false);
+  /** The group could not be read: say so instead of offering to create one. */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [membership, setMembership] = useState<Membership>(NO_MEMBERSHIP);
   const [room, setRoom] = useState<DelegateRoom | null>(null);
   const [blocked, setBlocked] = useState("");
@@ -116,11 +120,11 @@ export function useDelegateGroup() {
 
   /** Reconciles membership + room with the backend. */
   const refreshStatus = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, opening = false) => {
       const forUser = userRef.current.id;
       const stale = () => signal?.aborted || userRef.current.id !== forUser;
 
-      const status = await delegateApi.getUserStatus(signal);
+      const status = await (opening ? loadUserStatus(forUser, signal) : delegateApi.getUserStatus(signal));
       if (stale()) return;
       setBlocked(status.blocked);
       setSoloConfirmed(status.payment === "confirmed" && !status.roomId);
@@ -199,18 +203,23 @@ export function useDelegateGroup() {
       }));
       if (invited) setMode("join");
       try {
-        await refreshStatus(signal);
+        await withRetries(() => refreshStatus(signal, true), signal);
       } catch (err) {
         if (isAbortError(err) || signal.aborted) return;
-        if (!(err instanceof DelegateApiError && err.code === "unavailable")) {
-          setError(errorMessage(err, "Could not read your group status."));
-        }
+        // Unconfigured backend is expected before launch: show the forms.
+        if (!(err instanceof DelegateApiError && err.code === "unavailable")) setLoadFailed(true);
       }
       if (!signal.aborted) setReady(true);
     })();
 
     return () => controller.abort();
-  }, [userId, userEmail, refreshStatus]);
+  }, [userId, userEmail, refreshStatus, loadAttempt]);
+
+  const retryLoad = useCallback(() => {
+    setLoadFailed(false);
+    setReady(false);
+    setLoadAttempt((n) => n + 1);
+  }, []);
 
   // The member list changes only when the user presses Refresh. The one
   // exception: coming back from the payment page re-checks the payment.
@@ -423,12 +432,13 @@ export function useDelegateGroup() {
     await copyInvite();
   }, [copyInvite, membership.roomId]);
 
-  const phase = authLoading ? "auth" : !user ? "guest" : !ready ? "loading" : "ready";
+  const phase = authLoading ? "auth" : !user ? "guest" : !ready ? "loading" : loadFailed ? "failed" : "ready";
 
   const memberCount = useMemo(() => (room ? (room.owner ? 1 : 0) + room.users.length : 0), [room]);
 
   return {
     phase,
+    retryLoad,
     membership,
     room,
     memberCount,

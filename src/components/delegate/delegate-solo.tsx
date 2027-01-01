@@ -18,7 +18,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Divider } from "@/components/ornaments";
 import styles from "@/components/alumni-registry.module.css";
 import type { DelegateDetails } from "@/lib/delegate/status";
-import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
+import { DelegateChamber, Letter, Parchment, ParchmentNotice, StatusUnavailable, WaxSeal } from "./delegate-chamber";
 import { FeeLedger } from "./fee-ledger";
 import { DelegateTicket } from "./delegate-ticket";
 import { useSoloDelegate } from "./use-solo-delegate";
@@ -72,6 +72,8 @@ function SoloParchment() {
         >
           Sign in with your verified account to register as a delegate.
         </ParchmentNotice>
+      ) : phase === "failed" ? (
+        <StatusUnavailable onRetry={solo.retryLoad} />
       ) : phase === "blocked" ? (
         <ParchmentNotice tone="info" icon={<ShieldCheck size={15} />}>
           {solo.blocked}
