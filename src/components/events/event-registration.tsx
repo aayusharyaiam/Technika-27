@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Flame } from "lucide-react";
+import { Check, Flame } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { isEmailConfirmed } from "@/lib/auth/session-state";
 import { readProfile } from "@/lib/profile";
@@ -213,26 +213,31 @@ export function EventRegistration({ event }: { event: EventData }) {
 
   return (
     <div className={styles.registrationActions}>
-      {confirmed ? <span role="status">Registered</span> : !bitBlocked && options.map(({ entry, label }) => (
+      {confirmed ? (
+        <span role="status" className={styles.statusConfirmed}>
+          <Check size={14} aria-hidden="true" />
+          Registered
+        </span>
+      ) : !bitBlocked && options.map(({ entry, label }) => (
         <button key={label} type="button" className={styles.registerLink} disabled={pending} onClick={() => onRegister(entry)} aria-label={`${label}: ${event.name}`}>
+          <span className={styles.seal} aria-hidden="true"><Flame size={15} /></span>
           {pending ? "Please wait…" : label}
-          <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </button>
       ))}
       {!data && !signedOut && (
         <button type="button" className={styles.registerLink} disabled={!failed} onClick={retry}>
+          <span className={styles.seal} aria-hidden="true"><Flame size={15} /></span>
           {failed ? "Try again" : "Loading…"}
-          <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </button>
       )}
       {signedOut && (
         <Link href="/login?next=/events" className={styles.registerLink} aria-label={`Sign in to register: ${event.name}`}>
+          <span className={styles.seal} aria-hidden="true"><Flame size={15} /></span>
           Sign in to register
-          <span className={styles.seal} aria-hidden="true"><Flame size={19} /></span>
         </Link>
       )}
-      {bitBlocked && !confirmed && <span>BIT Patna students only</span>}
-      {data && !confirmed && !bitBlocked && options.length === 0 && <span>Registration opening soon</span>}
+      {bitBlocked && !confirmed && <span className={styles.statusBadge}>BIT Patna students only</span>}
+      {data && !confirmed && !bitBlocked && options.length === 0 && <span className={styles.statusBadge}>Registration opening soon</span>}
       {form && !confirmed && (
         <RegistrationForm
           eventName={event.name}

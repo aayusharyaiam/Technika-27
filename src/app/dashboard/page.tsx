@@ -40,15 +40,37 @@ export default async function DashboardPage({
   }
 
   // Fetch user profile details using lib/supabase
-  const { data: profile } = await supabase
+  const { data: initialProfile } = await supabase
     .from("profiles")
     .select("full_name, college, phone, house, is_bit, created_at")
     .eq("id", user.id)
     .maybeSingle();
 
   const computedIsBit = isBitMesraEmail(user.email);
+  const initialHouse = initialProfile?.house?.trim() || "";
+  const needsSync =
+    !initialProfile ||
+    !initialHouse ||
+    initialHouse === "default" ||
+    typeof initialProfile.is_bit !== "boolean" ||
+    initialProfile.is_bit !== computedIsBit;
 
-  // Extract robust fields, gracefully resolving user metadata
+  // Ensure row, balanced house, and authoritative `is_bit` exist via the
+  // server-side RPC (never direct client/cookie-scoped writes or metadata).
+  let profile = initialProfile;
+  if (needsSync) {
+    try {
+      const { data: ensured } = await supabase.rpc("ensure_own_profile");
+      const row = Array.isArray(ensured) ? ensured[0] : ensured;
+      if (row && typeof row === "object") {
+        profile = row as typeof initialProfile;
+      }
+    } catch {
+      // Ignore background sync errors and render the read-only row.
+    }
+  }
+
+  // Extract display fields, never trusting user_metadata for house or is_bit.
   const safeProfile = {
     full_name:
       profile?.full_name?.trim() ||
@@ -59,40 +81,10 @@ export default async function DashboardPage({
       profile?.college?.trim() || (user.user_metadata?.college as string) || "",
     phone:
       profile?.phone?.trim() || (user.user_metadata?.phone as string) || "",
-    house:
-      profile?.house?.trim() ||
-      (user.user_metadata?.house as string) ||
-      "default",
+    house: profile?.house?.trim() || "default",
     is_bit: computedIsBit || profile?.is_bit === true,
     created_at: profile?.created_at || user.created_at || null,
   };
-
-  // Self-heal: ensure profiles row & accurate `is_bit` flag exist once verified
-  // without persisting `"default"` as an assigned house.
-  const canonicalHouse =
-    safeProfile.house !== "default" ? safeProfile.house : null;
-  if (
-    !profile ||
-    (!profile.house && canonicalHouse) ||
-    typeof profile.is_bit !== "boolean" ||
-    (computedIsBit && profile.is_bit !== true)
-  ) {
-    try {
-      await supabase.from("profiles").upsert(
-        {
-          id: user.id,
-          full_name: safeProfile.full_name,
-          college: safeProfile.college,
-          phone: safeProfile.phone,
-          ...(canonicalHouse ? { house: canonicalHouse } : {}),
-          is_bit: safeProfile.is_bit,
-        },
-        { onConflict: "id" },
-      );
-    } catch {
-      // Ignore background sync errors
-    }
-  }
 
   return (
     <DashboardClient

@@ -1,21 +1,17 @@
 "use client";
 
-import { getSupabase } from "@/lib/supabase/client";
 import type { House } from "@/lib/houses";
 
 export type ProfileHouse = Exclude<House, "default">;
 
-/** Persist a selected house for the currently authenticated profile. */
-export async function saveHousePreference(userId: string, house: ProfileHouse) {
-  const client = getSupabase();
-  if (!client) return new Error("Account services are unavailable right now.");
-
-  const { error } = await client
-    .from("profiles")
-    .update({ house })
-    .eq("id", userId)
-    .select("house")
-    .single();
-
-  return error;
+/**
+ * House assignments are locked server-side and cannot be changed from the browser.
+ * Theme previews remain frontend-only via HouseProvider.
+ */
+export async function saveHousePreference(_userId: string, _house: ProfileHouse) {
+  void _userId;
+  void _house;
+  return new Error(
+    "House assignment is managed by the server and cannot be changed here.",
+  );
 }
