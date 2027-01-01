@@ -204,11 +204,11 @@ export function EventRegistration({ event }: { event: EventData }) {
   if (awaitingPayment && (event.slug === "competitive-programming" || fee !== undefined || teamFee !== undefined)) {
     options.push({ label: "Complete payment" });
   }
-  if (teamFee !== undefined) {
-    // Separate solo and team fees. Also shown while unpaid, to switch.
+  if (teamFee !== undefined || stayFee !== undefined) {
+    // Several tickets to choose from. Also shown while unpaid, to switch.
     if (fee !== undefined) options.push({ entry: "solo", label: `Solo · ${price(fee)}` });
     if (stayFee !== undefined) options.push({ entry: "stay", label: `Solo + Accommodation · ${price(stayFee)}` });
-    options.push({ entry: "team", label: `Team · ${price(teamFee)}` });
+    if (teamFee !== undefined) options.push({ entry: "team", label: `Team · ${price(teamFee)}` });
   } else if (fee !== undefined && !awaitingPayment) {
     options.push({ label: fee === 0 ? "Register free" : `Register · ${inr(fee)}` });
   }

@@ -7,6 +7,7 @@ const events = {
   "wall-painting": "Wall Painting",
   "pencil-sketching": "Pencil Sketching",
   "art-attack": "Art Attack",
+  "youth-parliament": "Youth Parliament",
 } as const;
 type Slug = keyof typeof events;
 const teams = {
@@ -57,7 +58,7 @@ async function signIn(page: Page, access: "all" | "solo" | null, fees: Partial<R
     if (path === "/rest/v1/profiles") return route.fulfill({ json: [{ ...contact, house: "gryffindor" }] });
     if (path === "/event/registration-status") {
       expect(request.headers().authorization).toBe(`Bearer ${token}`);
-      return route.fulfill({ json: { access, fees, teamFees: { "competitive-programming": 299 }, teams, events: statuses } });
+      return route.fulfill({ json: { access, fees, teamFees: { "competitive-programming": 299, "youth-parliament": 499 }, stayFees: access === "all" ? {} : { "youth-parliament": 1499 }, teams, events: statuses } });
     }
     const match = path.match(/^\/event\/([^/]+)\/register$/);
     if (match) {
@@ -120,6 +121,17 @@ test("Competitive Programming offers solo entry even when the API advertises a t
   expect(submissions).toEqual([{ slug: "competitive-programming", body: expect.objectContaining({
     entry: "solo", name: contact.full_name,
   }) }]);
+});
+
+test("Youth Parliament offers solo entry with or without accommodation, never teams", async ({ page }) => {
+  const submissions = await signIn(page, null, { "youth-parliament": 799 });
+  await page.goto("/events");
+  const card = page.locator("article#youth-parliament");
+  await expect(card.getByRole("button", { name: "Solo · ₹799: Youth Parliament", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Team ·/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Solo + Accommodation · ₹1,499: Youth Parliament", exact: true }).click();
+  await expect(page).toHaveURL(checkout);
+  expect(submissions).toEqual([{ slug: "youth-parliament", body: expect.objectContaining({ entry: "stay", name: contact.full_name }) }]);
 });
 
 test("paid Hackathon teams open Eventrr checkout and can resume pending payment", async ({ page }) => {
