@@ -29,7 +29,7 @@ export const delegateConfig = {
   /**
    * Display price in rupees per person (incl. convenience fee & GST). The
    * amount charged is the Eventrr ticket price of the delegate event on the
-   * backend; keep this in sync with it. No discounts for Technika '27.
+   * backend; keep this in sync with it. Groups: see groupPayableCount.
    */
   fees: {
     standard: 699,
@@ -40,10 +40,6 @@ export const delegateConfig = {
 
   /** Group room codes: exactly 15 letters/digits. */
   roomIdLength: 15,
-
-  /** How soon room members re-check the room. Slows to the maximum while nothing changes. */
-  roomPollMs: 8_000,
-  roomPollMaxMs: 30_000,
 
   /** Abort any backend request that takes longer than this. */
   requestTimeoutMs: 15_000,
@@ -58,6 +54,12 @@ export const delegateConfig = {
 export const ROOM_ID_PATTERN = new RegExp(
   `^[A-Za-z0-9]{${delegateConfig.roomIdLength}}$`,
 );
+
+/** "4 + 1": every 5th delegate of a room is free. Same rule as payableCount on the backend. */
+export const groupPayableCount = (members: number): number => members - Math.floor(members / 5);
+
+/** Query parameter of an invite link that carries the room code. */
+export const INVITE_PARAM = "room";
 
 /** Keeps only letters/digits and caps the length of a typed/pasted room code. */
 export function sanitizeRoomId(value: string): string {

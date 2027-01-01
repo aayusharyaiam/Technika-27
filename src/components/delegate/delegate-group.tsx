@@ -22,7 +22,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { Divider } from "@/components/ornaments";
 import styles from "@/components/alumni-registry.module.css";
-import { delegateConfig } from "@/lib/delegate/config";
+import { delegateConfig, groupPayableCount } from "@/lib/delegate/config";
 import { DelegateTicket } from "./delegate-ticket";
 import type { DelegateMember } from "@/lib/delegate/status";
 import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
@@ -64,9 +64,9 @@ function RoomLedger({ group }: { group: Group }) {
           Raise your banner.<br /><em>Bring your people.</em>
         </h2>
         <ol className={ds.stepList}>
-          <li><strong>The captain creates a room</strong> and receives a {delegateConfig.roomIdLength}-character room code.</li>
-          <li><strong>Share the code</strong> with your contingent — each member joins with it.</li>
-          <li><strong>The captain pays once</strong> for the whole room, sealing every pass together.</li>
+          <li><strong>The captain creates a room</strong> and receives an invite link.</li>
+          <li><strong>Share the link</strong> on WhatsApp or anywhere else — each member opens it and joins.</li>
+          <li><strong>The captain pays once</strong> for the whole room. Every 5th pass is free, and each member gets their own pass by email.</li>
         </ol>
         <p className={ds.letterBody}>
           Members can leave before payment; only the captain can delete the room or pay.
@@ -89,11 +89,11 @@ function RoomLedger({ group }: { group: Group }) {
         <small>Room code</small>
         <code>{membership.roomId}</code>
         <div className={ds.roomCodeActions}>
-          <button type="button" className={ds.linkButton} onClick={() => void group.copyRoomId()}>
-            <Copy size={13} /> {group.copied ? "Copied!" : "Copy code"}
+          <button type="button" className={ds.linkButton} onClick={() => void group.copyInvite()}>
+            <Copy size={13} /> {group.copied ? "Copied!" : "Copy link"}
           </button>
-          <button type="button" className={ds.linkButton} onClick={() => void group.shareRoomId()}>
-            <Share2 size={13} /> Share
+          <button type="button" className={ds.linkButton} onClick={() => void group.shareInvite()}>
+            <Share2 size={13} /> Share link
           </button>
         </div>
       </div>
@@ -110,7 +110,7 @@ function RoomLedger({ group }: { group: Group }) {
         ))}
       </ul>
       {room && room.users.length === 0 && (
-        <p className={ds.emptyMembers}>No members have joined yet. Share the room code to gather your fellowship.</p>
+        <p className={ds.emptyMembers}>No members have joined yet. Share the invite link, then press Refresh to see who has joined.</p>
       )}
     </Letter>
   );
@@ -229,13 +229,15 @@ function GroupForm({ group }: { group: Group }) {
 
 function RoomActions({ group }: { group: Group }) {
   const { membership, busy, roomPaid } = group;
+  const members = group.memberCount || 1;
+  const payable = groupPayableCount(members);
 
   if (roomPaid) {
     return (
       <div className={ds.confirmed}>
         <WaxSeal />
         <div className={ds.confirmedStamp}>PAID &amp; VERIFIED</div>
-        <p>Every pass in this room is sealed. See you at BIT Patna!</p>
+        <p>Every pass in this room is sealed and sent to each member&apos;s email. See you at BIT Patna!</p>
         <DelegateTicket />
       </div>
     );
@@ -245,12 +247,13 @@ function RoomActions({ group }: { group: Group }) {
     return (
       <>
         <p className={styles.formIntro}>
-          When your fellowship has gathered, pay once for the whole room: ₹{delegateConfig.fees.standard} × {group.memberCount || 1} ={" "}
-          ₹{(delegateConfig.fees.standard * (group.memberCount || 1)).toLocaleString("en-IN")}. A room holds up to {delegateConfig.maxGroupSize} delegates. Members can no longer leave after payment.
+          When your fellowship has gathered, pay once for the whole room: ₹{delegateConfig.fees.standard} × {payable} ={" "}
+          ₹{(delegateConfig.fees.standard * payable).toLocaleString("en-IN")}
+          {payable < members ? ` for ${members} passes (${members - payable} free)` : ""}. Every 5th pass is free. A room holds up to {delegateConfig.maxGroupSize} delegates. Members can no longer leave after payment.
         </p>
         <button className={styles.waxButton} type="button" onClick={() => void group.pay()} disabled={busy}>
           <WaxSeal small />
-          <span>{busy ? "OPENING THE GRINGOTTS VAULT…" : `PAY FOR ${group.memberCount || 1} ${group.memberCount === 1 ? "PASS" : "PASSES"}`}</span>
+          <span>{busy ? "OPENING THE GRINGOTTS VAULT…" : payable < members ? `GET ${members} PASSES FOR THE PRICE OF ${payable}` : `PAY FOR ${members} ${members === 1 ? "PASS" : "PASSES"}`}</span>
           {busy ? <Loader2 size={15} className={ds.spin} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />}
         </button>
         <div className={ds.secondaryRow}>
@@ -265,7 +268,7 @@ function RoomActions({ group }: { group: Group }) {
   return (
     <>
       <ParchmentNotice tone="info" icon={<Users size={15} />}>
-        You have joined this room. Your captain completes the payment for the whole contingent.
+        You have joined this room. Your captain completes the payment for everyone, and your pass is then sent to your email.
       </ParchmentNotice>
       <div className={ds.secondaryRow}>
         <button type="button" className={`${ds.linkButton} ${ds.dangerButton}`} onClick={() => void group.leaveRoom()} disabled={busy}>
@@ -325,7 +328,7 @@ function GroupDesk() {
         {group.notice && <ParchmentNotice tone="info" icon={<BookOpen size={15} />}>{group.notice}</ParchmentNotice>}
         {group.error && <ParchmentNotice tone="error" icon={<AlertTriangle size={15} />}>{group.error}</ParchmentNotice>}
         <p className={styles.privacyNote}>
-          Room details refresh automatically while this page is open.
+          {membership.roomId ? "Press Refresh to see new members." : "Opened an invite link? The room code is filled in for you under “Join a room”."}
         </p>
       </Parchment>
     </>

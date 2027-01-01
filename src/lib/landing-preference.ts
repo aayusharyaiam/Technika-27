@@ -1,3 +1,4 @@
+import { sanitizeNextPath } from "@/lib/auth/session-state";
 // Where the owl takes the user right after signing in: the Great Hall
 // (dashboard) or their house common room. Stored in localStorage so the
 // preference survives refreshes and sessions.
@@ -37,8 +38,8 @@ export function resolveLandingPath(
 ): string {
   if (explicit) return LANDING_ROUTES[explicit];
   if (typeof window !== "undefined") {
-    const next = new URLSearchParams(window.location.search).get("next");
-    if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+    const next = sanitizeNextPath(new URLSearchParams(window.location.search).get("next"), { fallback: "" });
+    if (next) return next;
   }
   const pref = getLandingPreference();
   return pref ? LANDING_ROUTES[pref] : "/dashboard";
