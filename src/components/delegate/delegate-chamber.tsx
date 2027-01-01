@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Feather, LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Feather, LockKeyhole, LogOut, RotateCcw, ShieldCheck } from "lucide-react";
 import { gsap } from "@/lib/gsap";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/components/auth-provider";
@@ -276,5 +276,18 @@ export function ParchmentNotice({
       <span>{children}</span>
       {action}
     </div>
+  );
+}
+
+/** Shown instead of the forms when the user's delegate status can't be read. */
+export function StatusUnavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <ParchmentNotice
+      tone="error"
+      icon={<RotateCcw size={15} />}
+      action={<button type="button" className={ds.linkButton} onClick={onRetry}>Try again</button>}
+    >
+      We could not load your delegate details. If you already have a group or a pass, it is safe.
+    </ParchmentNotice>
   );
 }

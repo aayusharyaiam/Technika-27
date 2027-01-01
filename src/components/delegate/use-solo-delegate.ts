@@ -6,12 +6,14 @@ import { delegateApi, DelegateApiError, isAbortError } from "@/lib/delegate/api"
 import { runPayment } from "@/lib/delegate/payment";
 import { readDelegateProfile } from "@/lib/delegate/records";
 import type { DelegateDetails, DelegatePaymentStatus } from "@/lib/delegate/status";
+import { loadUserStatus, withRetries } from "@/lib/delegate/user-status";
 import { validateDetails, type DetailErrors } from "./validation";
 
 export type SoloPhase =
   | "auth" // resolving the session
   | "guest" // signed out
   | "loading" // reading profile + delegate status
+  | "failed" // status could not be read; see `retryLoad`
   | "form" // editing details
   | "review" // details confirmed, ready to pay (or payment pending/failed)
   | "blocked" // can't buy a pass (e.g. paid alumni); see `blocked`
@@ -37,6 +39,8 @@ export function useSoloDelegate() {
   const userEmail = user?.email || "";
 
   const [loadedFor, setLoadedFor] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [details, setDetails] = useState<DelegateDetails>(EMPTY);
   const [fieldErrors, setFieldErrors] = useState<DetailErrors>({});
   const [step, setStep] = useState<"form" | "review">("form");
@@ -59,9 +63,9 @@ export function useSoloDelegate() {
 
   /** Applies a fresh status; returns false if the result is stale. */
   const loadStatus = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, opening = false) => {
       const forUser = userRef.current;
-      const status = await delegateApi.getUserStatus(signal);
+      const status = await (opening ? loadUserStatus(forUser, signal) : delegateApi.getUserStatus(signal));
       if (signal?.aborted || userRef.current !== forUser) return false;
       setInGroup(Boolean(status.roomId || status.isOwner || status.isMember));
       setBlocked(status.blocked);
@@ -89,19 +93,23 @@ export function useSoloDelegate() {
       if (signal.aborted) return;
       setDetails(profile);
       try {
-        await loadStatus(signal);
+        await withRetries(() => loadStatus(signal, true), signal);
       } catch (err) {
         if (isAbortError(err) || signal.aborted) return;
         // Unconfigured backend is expected before launch: stay on the form.
-        if (!(err instanceof DelegateApiError && err.code === "unavailable")) {
-          setError(errorMessage(err, "Could not read your delegate status."));
-        }
+        if (!(err instanceof DelegateApiError && err.code === "unavailable")) setLoadFailed(true);
       }
       if (!signal.aborted) setLoadedFor(userId);
     })();
 
     return () => controller.abort();
-  }, [userId, userEmail, loadStatus]);
+  }, [userId, userEmail, loadStatus, loadAttempt]);
+
+  const retryLoad = useCallback(() => {
+    setLoadFailed(false);
+    setLoadedFor("");
+    setLoadAttempt((n) => n + 1);
+  }, []);
 
   const refreshStatus = useCallback(async () => {
     if (!userRef.current || checking) return;
@@ -197,6 +205,8 @@ export function useSoloDelegate() {
       ? "guest"
       : loadedFor !== userId
         ? "loading"
+        : loadFailed
+          ? "failed"
         : payment === "confirmed"
           ? "confirmed"
           : blocked
@@ -205,6 +215,7 @@ export function useSoloDelegate() {
 
   return {
     phase,
+    retryLoad,
     details,
     fieldErrors,
     payment,

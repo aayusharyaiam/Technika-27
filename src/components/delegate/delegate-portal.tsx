@@ -24,9 +24,9 @@ import { useAuth } from "@/components/auth-provider";
 import { Divider, Eyebrow } from "@/components/ornaments";
 import { Reveal } from "@/components/reveal";
 import styles from "@/components/alumni-registry.module.css";
-import { delegateApi, isAbortError } from "@/lib/delegate/api";
 import { EMPTY_USER_STATUS, type DelegateUserStatus } from "@/lib/delegate/status";
-import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
+import { loadUserStatus, withRetries } from "@/lib/delegate/user-status";
+import { DelegateChamber, Letter, Parchment, ParchmentNotice, StatusUnavailable, WaxSeal } from "./delegate-chamber";
 import { FeeLedger } from "./fee-ledger";
 import ds from "./delegate.module.css";
 
@@ -47,9 +47,11 @@ const ACADEMIES = [
 
 /** Signed-in visitor's delegate status, to point them at the right flow. */
 function useDelegateOverview() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const userId = user?.id || "";
-  const [state, setState] = useState<{ for: string; status: DelegateUserStatus }>({
+  const [attempt, setAttempt] = useState(0);
+  // `status: null` = it could not be read.
+  const [state, setState] = useState<{ for: string; status: DelegateUserStatus | null }>({
     for: "",
     status: EMPTY_USER_STATUS,
   });
@@ -57,27 +59,60 @@ function useDelegateOverview() {
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
-    void delegateApi
-      .getUserStatus(controller.signal)
-      .catch((err) => {
-        if (isAbortError(err)) throw err;
-        return EMPTY_USER_STATUS;
-      })
+    const { signal } = controller;
+    withRetries(() => loadUserStatus(userId, signal), signal)
+      .catch(() => null)
       .then((status) => {
-        if (!controller.signal.aborted) setState({ for: userId, status });
-      })
-      .catch(() => undefined);
+        if (!signal.aborted) setState({ for: userId, status });
+      });
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, attempt]);
 
-  const loading = Boolean(userId) && state.for !== userId;
-  return { signedIn: Boolean(userId), loading, ...(state.for === userId ? state : { status: EMPTY_USER_STATUS }) };
+  const loading = authLoading || (Boolean(userId) && state.for !== userId);
+  const current = !loading && userId ? state.status : EMPTY_USER_STATUS;
+  return {
+    signedIn: Boolean(userId),
+    loading,
+    failed: current === null,
+    status: current ?? EMPTY_USER_STATUS,
+    retry: () => {
+      setState({ for: "", status: EMPTY_USER_STATUS });
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+/** One way to register; `disabled` cards can't be opened by mouse or keyboard. */
+function PassageCard({ href, disabled, Icon, title, text }: {
+  href: string;
+  disabled: boolean;
+  Icon: typeof Users;
+  title: string;
+  text: string;
+}) {
+  const content = (
+    <>
+      <span className={ds.passageIcon}><Icon size={20} /></span>
+      <span>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </span>
+      <ChevronRight size={18} />
+    </>
+  );
+  return disabled ? (
+    <div className={`${ds.passageCard} ${ds.passageDisabled}`} aria-disabled="true">{content}</div>
+  ) : (
+    <Link href={href} className={ds.passageCard}>{content}</Link>
+  );
 }
 
 function PassageParchment() {
-  const { signedIn, loading, status } = useDelegateOverview();
+  const { signedIn, loading, failed, status, retry } = useDelegateOverview();
   const inRoom = Boolean(status.roomId);
   const confirmed = status.payment === "confirmed";
+  // Nothing to choose until we know whether the user already has a group or pass.
+  const unknown = loading || failed;
 
   return (
     <Parchment folio={<><Feather size={13} /> CHOOSE YOUR PASSAGE</>} page="II / XXVII" labelledBy="delegate-passage-title">
@@ -93,6 +128,8 @@ function PassageParchment() {
 
       {loading ? (
         <ParchmentNotice icon={<Loader2 size={15} className={ds.spin} />}>Consulting the delegate ledger…</ParchmentNotice>
+      ) : failed ? (
+        <StatusUnavailable onRetry={retry} />
       ) : confirmed ? (
         <ParchmentNotice
           tone="success"
@@ -122,22 +159,20 @@ function PassageParchment() {
       <FeeLedger total={false} />
 
       <nav className={ds.passageGrid} aria-label="Delegate registration options">
-        <Link href="/delegate-registration" className={`${ds.passageCard} ${inRoom ? ds.passageDisabled : ""}`} aria-disabled={inRoom || undefined}>
-          <span className={ds.passageIcon}><UserPlus size={20} /></span>
-          <span>
-            <h3>Individual pass</h3>
-            <p>Register yourself and pay for a single delegate pass.</p>
-          </span>
-          <ChevronRight size={18} />
-        </Link>
-        <Link href="/delegate-group-registration" className={`${ds.passageCard} ${confirmed && !inRoom ? ds.passageDisabled : ""}`} aria-disabled={(confirmed && !inRoom) || undefined}>
-          <span className={ds.passageIcon}><Users size={20} /></span>
-          <span>
-            <h3>Group pass</h3>
-            <p>Create a room for your contingent, or join one with a room code.</p>
-          </span>
-          <ChevronRight size={18} />
-        </Link>
+        <PassageCard
+          href="/delegate-registration"
+          disabled={unknown || inRoom}
+          Icon={UserPlus}
+          title="Individual pass"
+          text={inRoom ? "Not needed: you are already in a group." : "Register yourself and pay for a single delegate pass."}
+        />
+        <PassageCard
+          href="/delegate-group-registration"
+          disabled={unknown || (confirmed && !inRoom)}
+          Icon={Users}
+          title={inRoom ? "Your group" : "Group pass"}
+          text={inRoom ? "Open your group to see its members, invite link and payment." : "Create a room for your contingent, or join one with an invite link."}
+        />
       </nav>
       <p className={styles.privacyNote}>BIT Patna students receive their pass offline from the college.</p>
     </Parchment>

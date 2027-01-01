@@ -2,7 +2,7 @@
 
 import { getSupabase } from "@/lib/supabase/client";
 import { readProfile } from "@/lib/profile";
-import type { DelegateDetails } from "./status";
+import { EMPTY_USER_STATUS, normalizePaymentStatus, type DelegateDetails, type DelegateUserStatus } from "./status";
 
 /**
  * Supabase reads used by the delegate portal. Writes to delegate tables are
@@ -30,24 +30,37 @@ export async function readDelegateProfile(
 }
 
 /**
- * Room the backend recorded for this user in `delegate_registrations`.
- * Used to recover the room when the status endpoint briefly reports none.
- * Returns "" when there is no row, the table does not exist yet, or on error.
+ * The user's own `delegate_registrations` row as a status; "none" when there
+ * is no row, null when it could not be read.
  */
-export async function readRecordedRoomId(userId: string): Promise<string> {
+export async function readRecordedStatus(userId: string): Promise<DelegateUserStatus | "none" | null> {
   const client = getSupabase();
-  if (!client) return "";
+  if (!client) return null;
   try {
     const { data, error } = await client
       .from("delegate_registrations")
-      .select("room_id")
+      .select("room_id, role, payment_status, name, email, phone, college")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) return "";
-    return typeof data?.room_id === "string" ? data.room_id : "";
+    if (error) return null;
+    if (!data) return "none";
+    return {
+      ...EMPTY_USER_STATUS,
+      payment: normalizePaymentStatus(data.payment_status),
+      isOwner: data.role === "owner",
+      isMember: data.role === "member",
+      roomId: typeof data.room_id === "string" ? data.room_id : "",
+      details: { name: data.name, email: data.email, phone: data.phone, college: data.college },
+    };
   } catch {
-    return "";
+    return null;
   }
+}
+
+/** Room recorded for this user; "" when there is none or it could not be read. */
+export async function readRecordedRoomId(userId: string): Promise<string> {
+  const status = await readRecordedStatus(userId);
+  return status && status !== "none" ? status.roomId : "";
 }
 
 const ROOM_CACHE_KEY = "technika27_delegate_room";

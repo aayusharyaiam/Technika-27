@@ -70,7 +70,7 @@ The merchandise page features the Technika Zipper for **₹999**, with a size ch
 
 Payments go through the backend (`NEXT_PUBLIC_API_URL`) and Eventrr:
 
-- **Delegate pass:** ₹699 per person. For group rooms, every 5th pass is free; the captain pays once for the remaining passes, and each member receives their own pass by email.
+- **Delegate pass:** ₹699 per person. For group rooms, every 5th pass is free; the captain pays once for the remaining passes, and each member finds their own entry QR on the group page after signing in.
 - **Accommodation:** ₹1,499 per person for 3 nights with meals (as in 2K25). Not for BIT Patna students or paid alumni.
 
 The prices shown here (`src/lib/delegate/config.ts`, `src/lib/accommodation.ts`) are display only; the backend charges the Eventrr ticket prices, so keep them in sync.
@@ -84,7 +84,9 @@ The prices shown here (`src/lib/delegate/config.ts`, `src/lib/accommodation.ts`)
 
 The committed `.env.development` opens both portals for `npm run dev` only. Production builds keep showing "coming soon" until the variables are set in Vercel. In mock mode, joining any unknown 15-character room code creates a demo room. Reset the mock with `localStorage.removeItem("technika27_delegate_mock")`.
 
-Delegate group rooms use invite links containing the room code. Opened invite links fill the room code into the join form; the invitation stays on the device while the member signs in or creates an account and is cleared after joining. Group member lists update when the user presses **Refresh**. Returning to the page after completing payment in a new tab checks the payment status.
+In mock mode, a confirmed delegate can retrieve a demo entry QR; unconfirmed delegates receive a payment-not-confirmed response. Delegate status lookup checks the saved Supabase record before accepting a backend response that reports no payment or room, so a stale “nothing” response does not hide an existing saved status.
+
+Delegate group rooms use invite links containing the room code. Opened invite links fill the room code into the join form; the invitation stays on the device while the member signs in or creates an account and is cleared after joining. Group member lists update when the user presses **Refresh**. Returning to the page after completing payment in a new tab checks the payment status. When delegate status cannot be read from the backend or the member’s saved Supabase record, the portal shows a retry option and keeps registration choices unavailable until the status loads.
 
 Backend endpoints and rules: see the backend README (Delegate, Accommodation).
 

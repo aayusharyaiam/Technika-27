@@ -25,7 +25,7 @@ import styles from "@/components/alumni-registry.module.css";
 import { delegateConfig, groupPayableCount } from "@/lib/delegate/config";
 import { DelegateTicket } from "./delegate-ticket";
 import type { DelegateMember } from "@/lib/delegate/status";
-import { DelegateChamber, Letter, Parchment, ParchmentNotice, WaxSeal } from "./delegate-chamber";
+import { DelegateChamber, Letter, Parchment, ParchmentNotice, StatusUnavailable, WaxSeal } from "./delegate-chamber";
 import { useDelegateGroup, type GroupMode } from "./use-delegate-group";
 import { sanitizePhoneInput, sanitizeTextInput } from "./validation";
 import ds from "./delegate.module.css";
@@ -66,7 +66,7 @@ function RoomLedger({ group }: { group: Group }) {
         <ol className={ds.stepList}>
           <li><strong>The captain creates a room</strong> and receives an invite link.</li>
           <li><strong>Share the link</strong> on WhatsApp or anywhere else — each member opens it and joins.</li>
-          <li><strong>The captain pays once</strong> for the whole room. Every 5th pass is free, and each member gets their own pass by email.</li>
+          <li><strong>The captain pays once</strong> for the whole room. Every 5th pass is free, and each member finds their own entry QR on this page.</li>
         </ol>
         <p className={ds.letterBody}>
           Members can leave before payment; only the captain can delete the room or pay.
@@ -237,7 +237,7 @@ function RoomActions({ group }: { group: Group }) {
       <div className={ds.confirmed}>
         <WaxSeal />
         <div className={ds.confirmedStamp}>PAID &amp; VERIFIED</div>
-        <p>Every pass in this room is sealed and sent to each member&apos;s email. See you at BIT Patna!</p>
+        <p>Every pass in this room is sealed. This is your own entry QR; each member sees theirs when they sign in. See you at BIT Patna!</p>
         <DelegateTicket />
       </div>
     );
@@ -268,7 +268,7 @@ function RoomActions({ group }: { group: Group }) {
   return (
     <>
       <ParchmentNotice tone="info" icon={<Users size={15} />}>
-        You have joined this room. Your captain completes the payment for everyone, and your pass is then sent to your email.
+        You have joined this room. Your captain completes the payment for everyone, and your entry QR then appears on this page.
       </ParchmentNotice>
       <div className={ds.secondaryRow}>
         <button type="button" className={`${ds.linkButton} ${ds.dangerButton}`} onClick={() => void group.leaveRoom()} disabled={busy}>
@@ -315,6 +315,8 @@ function GroupDesk() {
           >
             Sign in with your verified account to create or join a group room.
           </ParchmentNotice>
+        ) : phase === "failed" ? (
+          <StatusUnavailable onRetry={group.retryLoad} />
         ) : membership.roomId ? (
           <RoomActions group={group} />
         ) : group.blocked ? (
