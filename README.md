@@ -70,7 +70,7 @@ The merchandise page features the Technika Zipper for **₹999**, with a size ch
 
 Payments go through the backend (`NEXT_PUBLIC_API_URL`) and Eventrr:
 
-- **Delegate pass:** ₹699 per person. For group rooms, every 5th pass is free; the captain pays once for the remaining passes, and each member receives their own pass by email.
+- **Delegate pass:** ₹699 per person. For group rooms, every 5th pass is free; the captain pays once for the remaining passes, and each member finds their own entry QR on the group page after signing in.
 - **Accommodation:** ₹1,499 per person for 3 nights with meals (as in 2K25). Not for BIT Patna students or paid alumni.
 
 The prices shown here (`src/lib/delegate/config.ts`, `src/lib/accommodation.ts`) are display only; the backend charges the Eventrr ticket prices, so keep them in sync.
