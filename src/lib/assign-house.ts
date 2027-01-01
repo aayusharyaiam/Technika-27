@@ -1,9 +1,9 @@
-import { getSupabase } from "@/lib/supabase/client";
 import { houseFromValue, selectableHouses, type House } from "@/lib/houses";
+import { ensureOwnProfile } from "@/lib/profile";
 
 /**
- * Randomly select a house from the selectable options
- * @returns a random house (gryffindor, slytherin, ravenclaw, or hufflepuff)
+ * Randomly select a house from the selectable options.
+ * Retained only for UI helpers; authoritative assignment happens on the server.
  */
 export function getRandomHouse(): (typeof selectableHouses)[number] {
   const index = Math.floor(Math.random() * selectableHouses.length);
@@ -11,57 +11,24 @@ export function getRandomHouse(): (typeof selectableHouses)[number] {
 }
 
 /**
- * Assign a random house to a user if they don't have one yet
- * Called on first login (when profiles.house is NULL or "default")
- * @param userId - authenticated user ID
+ * Assign a house to the authenticated user via the server-side
+ * `ensure_own_profile` RPC when `profiles.house` is missing or unassigned.
+ * @param userId - authenticated user ID (verified against the RPC result)
  * @returns the assigned house, or error
  */
 export async function assignHouseIfUnassigned(
   userId: string
 ): Promise<{ house: House | null; error?: string }> {
   try {
-    const client = getSupabase();
-    if (!client) return { house: null, error: "Database unavailable" };
-
-    // Check if user already has a house assigned
-    const { data: profile, error: fetchError } = await client
-      .from("profiles")
-      .select("house")
-      .eq("id", userId)
-      .maybeSingle();
-
-    if (fetchError) {
-      console.error("Error fetching profile:", fetchError);
-      return { house: null, error: "Could not fetch profile" };
+    const profile = await ensureOwnProfile();
+    if (profile.id !== userId) {
+      return { house: null, error: "Profile mismatch" };
     }
-
-    // If a canonical house is already assigned, return it
-    const existingHouse = houseFromValue(profile?.house);
-    if (existingHouse && existingHouse !== "default") {
-      return { house: existingHouse };
-    }
-
-    // Assign a random house
-    const randomHouse = getRandomHouse();
-
-    // Save to database (upsert handles missing profile rows cleanly)
-    const { error: updateError } = await client
-      .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          house: randomHouse,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" },
-      );
-
-    if (updateError) {
-      console.error("Error assigning house:", updateError);
+    const assigned = houseFromValue(profile.house);
+    if (!assigned || assigned === "default") {
       return { house: null, error: "Could not assign house" };
     }
-
-    return { house: randomHouse };
+    return { house: assigned };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("House assignment error:", message);
@@ -70,35 +37,17 @@ export async function assignHouseIfUnassigned(
 }
 
 /**
- * Force reassign a house to a user (for testing or admin purposes)
- * @param userId - authenticated user ID
- * @param house - house to assign (or undefined for random)
+ * House reassignment is blocked from the browser; houses are locked once
+ * assigned by the server and may only be changed by an administrator.
  */
 export async function reassignHouse(
-  userId: string,
-  house?: (typeof selectableHouses)[number]
+  _userId: string,
+  _house?: (typeof selectableHouses)[number]
 ): Promise<{ success: boolean; house?: House; error?: string }> {
-  try {
-    const client = getSupabase();
-    if (!client) return { success: false, error: "Database unavailable" };
-
-    const houseToAssign = house || getRandomHouse();
-
-    const { error } = await client
-      .from("profiles")
-      .update({
-        house: houseToAssign,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", userId);
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
-
-    return { success: true, house: houseToAssign };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
-  }
+  void _userId;
+  void _house;
+  return {
+    success: false,
+    error: "House assignment is locked and cannot be changed from the browser.",
+  };
 }

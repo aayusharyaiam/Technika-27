@@ -34,6 +34,7 @@ import {
   Leaf,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   ScrollText,
   ShieldCheck,
@@ -55,6 +56,7 @@ import {
   type House,
 } from "@/lib/houses";
 import LogoutButton from "./logout-button";
+import PhoneEditor from "./phone-editor";
 
 interface DashboardProfile {
   full_name: string | null;
@@ -431,6 +433,8 @@ export default function DashboardClient({
   const prefersReduced = useReducedMotion() === true;
   const { loading: registrationsLoading, error: registrationsError, registrations: registeredEvents } = useRegisteredEvents(userId);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [phone, setPhone] = useState(profile.phone?.trim() || "");
+  const [editingPhone, setEditingPhone] = useState(false);
 
   const dbHouse = houseFromValue(profile.house);
   const ctxHouse = houseFromValue(contextHouse);
@@ -474,8 +478,8 @@ export default function DashboardClient({
     { label: "Email", value: email, copyable: true, Icon: Mail },
     {
       label: "Phone",
-      value: profile.phone?.trim() || "Not provided",
-      copyable: Boolean(profile.phone?.trim()),
+      value: phone || "Not provided",
+      copyable: Boolean(phone),
       Icon: Phone,
     },
   ] as const;
@@ -632,6 +636,8 @@ export default function DashboardClient({
           <div className="mt-7 grid gap-3 border-t border-white/[0.09] pt-6 sm:grid-cols-2 lg:grid-cols-4">
             {profileFields.map(({ label, value, copyable, Icon }) => {
               const isCopied = copiedField === label;
+              const isPhone = label === "Phone";
+              const isEditing = isPhone && editingPhone;
               return (
                 <div
                   key={label}
@@ -642,33 +648,60 @@ export default function DashboardClient({
                       <Icon size={12} className="text-fg-brand" />
                       {label}
                     </span>
-                    {copyable && (
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(label, value)}
-                        aria-label={`Copy ${label}`}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-jakarta text-[10px] text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-fg-brand active:scale-95"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check size={11} className="text-emerald-400" />
-                            <span className="text-emerald-300">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={11} />
-                            <span>Copy</span>
-                          </>
+                    {!isEditing && (
+                      <div className="flex items-center gap-1">
+                        {copyable && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCopy(label, value)}
+                            aria-label={`Copy ${label}`}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-jakarta text-[10px] text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-fg-brand active:scale-95"
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check size={11} className="text-emerald-400" />
+                                <span className="text-emerald-300">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={11} />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
                         )}
-                      </button>
+                        {isPhone && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingPhone(true)}
+                            aria-label={phone ? "Edit mobile number" : "Add mobile number"}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-jakarta text-[10px] text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-fg-brand active:scale-95"
+                          >
+                            <Pencil size={11} />
+                            <span>{phone ? "Edit" : "Add"}</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
-                  <span
-                    title={value}
-                    className="truncate font-jakarta text-sm font-medium text-zinc-100"
-                  >
-                    {value}
-                  </span>
+                  {isEditing ? (
+                    <PhoneEditor
+                      userId={userId}
+                      phone={phone}
+                      onSaved={(saved) => {
+                        setPhone(saved);
+                        setEditingPhone(false);
+                      }}
+                      onCancel={() => setEditingPhone(false)}
+                    />
+                  ) : (
+                    <span
+                      title={value}
+                      className="truncate font-jakarta text-sm font-medium text-zinc-100"
+                    >
+                      {value}
+                    </span>
+                  )}
                 </div>
               );
             })}
