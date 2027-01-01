@@ -19,10 +19,12 @@ export async function loadUserStatus(userId: string, signal?: AbortSignal): Prom
   const backend = delegateApi.getUserStatus(signal);
   const record = readRecordedStatus(userId);
   const first = await Promise.race([backend.catch(() => null), wait(BACKEND_HEAD_START_MS)]);
-  if (first) return first;
+  if (first && (first.roomId || first.payment !== "none")) return first;
 
+  // No answer yet, or it says "nothing": check the record before believing that.
   const saved = await record;
   if (saved && saved !== "none") return saved;
+  if (first) return first;
   try {
     return await backend;
   } catch (error) {
