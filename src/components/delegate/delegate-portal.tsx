@@ -24,6 +24,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Divider, Eyebrow } from "@/components/ornaments";
 import { Reveal } from "@/components/reveal";
 import styles from "@/components/alumni-registry.module.css";
+import { delegateConfig, groupPayableCount } from "@/lib/delegate/config";
 import { EMPTY_USER_STATUS, type DelegateUserStatus } from "@/lib/delegate/status";
 import { loadUserStatus, withRetries } from "@/lib/delegate/user-status";
 import { DelegateChamber, Letter, Parchment, ParchmentNotice, StatusUnavailable, WaxSeal } from "./delegate-chamber";
@@ -107,6 +108,29 @@ function PassageCard({ href, disabled, Icon, title, text }: {
   );
 }
 
+const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+/** The 4 + 1 group offer, priced from the same rule as the group page. */
+function GroupOffer() {
+  const { standard } = delegateConfig.fees;
+  return (
+    <section className={ds.offer} aria-labelledby="group-offer-title">
+      <p className={ds.offerTag}>Group offer</p>
+      <h3 id="group-offer-title">Bring 5, pay for 4</h3>
+      <p>Every 5th pass in your group is free. The captain pays once for everyone.</p>
+      <ul>
+        {[5, delegateConfig.maxGroupSize].map((members) => (
+          <li key={members}>
+            <span>{members} passes</span>
+            <s>{inr(members * standard)}</s>
+            <b>{inr(groupPayableCount(members) * standard)}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function PassageParchment() {
   const { signedIn, loading, failed, status, retry } = useDelegateOverview();
   const inRoom = Boolean(status.roomId);
@@ -157,6 +181,8 @@ function PassageParchment() {
       ) : null}
 
       <FeeLedger total={false} />
+      {/* Always here, so the link at the top of the page has a target. */}
+      <div id="group-offer" className={ds.offerAnchor}>{!confirmed && !status.blocked && <GroupOffer />}</div>
 
       <nav className={ds.passageGrid} aria-label="Delegate registration options">
         <PassageCard
@@ -171,7 +197,7 @@ function PassageParchment() {
           disabled={unknown || (confirmed && !inRoom)}
           Icon={Users}
           title={inRoom ? "Your group" : "Group pass"}
-          text={inRoom ? "Open your group to see its members, invite link and payment." : "Create a room for your contingent, or join one with an invite link."}
+          text={inRoom ? "Open your group to see its members, invite link and payment." : "Create a room or join with an invite link. Every 5th pass is free."}
         />
       </nav>
       <p className={styles.privacyNote}>BIT Patna students receive their pass offline from the college.</p>
@@ -186,7 +212,7 @@ export function DelegatePortal() {
       kicker="TECHNIKA ’27 · BIT PATNA · THE INTER-ACADEMY ALLIANCE"
       title="The Delegate"
       emphasis="Conclave"
-      copy={<>Gather your fellowship. Raise your college banner.<br />A grand welcome at BIT Patna awaits you.</>}
+      copy={<>Gather your fellowship. Raise your college banner.<br />A grand welcome at BIT Patna awaits you.<br /><a href="#group-offer" className={ds.offerLink}>Group offer: bring 5, pay for 4</a></>}
       volume="THE DELEGATE ENCLAVE"
       footnote="One realm. Many academies. Every visiting scholar is welcome at the conclave."
       after={
