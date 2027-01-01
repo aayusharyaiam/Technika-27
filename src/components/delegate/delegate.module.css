@@ -52,6 +52,20 @@
 .error > svg { color: #ff9b8f; }
 
 /* ── Passage choice (landing) ───────────────────────────────── */
+.offerAnchor { scroll-margin-top: 110px; }
+.offer { margin: 18px 0 4px; padding: 16px 18px; border: 1px solid #f4cf8d; border-radius: 2px; color: #faf2e1; background: linear-gradient(115deg, #7c333b, #52212b); }
+.offerLink { display: inline-flex; min-height: 44px; align-items: center; margin-top: 16px; padding: 8px 20px; border: 1px solid #f4cf8d; border-radius: 2px; color: #ffe9c2; background: linear-gradient(115deg, #7c333b, #52212b); font-size: 18px; font-weight: 600; }
+.offerLink:hover { background: #8a3b44; }
+.offerLink:focus-visible { outline: 2px solid #f4cf8d; outline-offset: 3px; }
+.offerTag { color: #f4cf8d; font-size: 12px; font-weight: 600; }
+.offer h3 { margin: 2px 0 6px; color: #fff6e2; font-size: 28px; line-height: 1.1; }
+.offer p:not(.offerTag) { font-family: var(--font-garamond), serif; font-size: 17px; line-height: 1.4; }
+.offer ul { display: grid; gap: 4px; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid #f4cf8d66; list-style: none; }
+.offer li { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-garamond), serif; font-size: 18px; }
+.offer li span { margin-right: auto; }
+.offer s { color: #e3c6b4; font-size: 16px; }
+.offer b { color: #ffdf9f; font-size: 22px; font-weight: 600; }
+
 .passageGrid { display: grid; gap: 14px; margin: 20px 0 6px; }
 .passageCard { display: grid; grid-template-columns: 46px 1fr 18px; gap: 14px; align-items: center; min-height: 92px; padding: 14px 16px; border: 1px solid #e6c99b4d; border-radius: 2px; color: #faf2e1; background: #fff7dd14; transition: border-color .2s, background-color .2s, transform .2s; }
 .passageCard:hover { border-color: #f4cf8d; background: #fff9e026; transform: translateY(-1px); }
