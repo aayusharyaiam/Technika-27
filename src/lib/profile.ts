@@ -54,3 +54,18 @@ export async function ensureOwnProfile(): Promise<EnsuredProfileRow> {
   dropCached(`profile:${row.id}`);
   return row;
 }
+
+/**
+ * Saves the signed-in user's phone number through the `update_own_phone` RPC
+ * (direct `profiles` writes are revoked). Returns the stored number.
+ */
+export async function updateOwnPhone(userId: string, phone: string): Promise<string> {
+  const client = getSupabase();
+  if (!client) throw new Error("Account services are unavailable right now.");
+  const { data, error } = await client.rpc("update_own_phone", { p_phone: phone });
+  if (error || typeof data !== "string") {
+    throw new Error(error?.message || "Could not save your phone number.");
+  }
+  dropCached(`profile:${userId}`);
+  return data;
+}

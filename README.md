@@ -33,7 +33,7 @@ The Events page lists 33 competitions in four collapsible sections, all open by 
 
 Verified BIT Patna student accounts can register for all events free from `/events`. Users with a confirmed alumni or delegate pass get solo events free. BIT Patna students receive their festival passes offline through the college. Confirmed registrations appear in the Dashboard and Common Room profile.
 
-Event cards and briefs share the eligibility, prices, and registration state returned by `GET /event/registration-status`. They submit to `POST /event/:slug/register`, which checks eligibility and returns the Eventrr checkout URL for paid entries. **Complete payment** reopens a pending checkout. The Hackathon collects details for teams of 2–4, including the leader. Its Marauder’s Map link opens the Hackathon card.
+Event cards and briefs share the eligibility, prices, and registration state returned by `GET /event/registration-status`. They submit to `POST /event/:slug/register`, which checks eligibility and returns the Eventrr checkout URL for paid entries. **Complete payment** reopens a pending checkout. The page retries a failed registration-status load automatically up to three times and offers **Try again** if it still fails; returning from a payment page also refreshes the status. The Hackathon collects details for teams of 2–4, including the leader. Its Marauder’s Map link opens the Hackathon card.
 
 Paid registration uses active Eventrr tickets mapped in the backend’s `EVENTRR_EVENT_IDS`. The ticket script lists Poetry, Wall Painting, Pencil Sketching, and Art Attack at ₹149 each. Paid Hackathon registration requires an approved Eventrr ticket ID mapped under `hackathon`. Eligible BIT Patna teams can register free before that mapping is added.
 
@@ -44,11 +44,12 @@ For rollout, apply backend migrations `008_event_registrations.sql`, `009_event_
 ## Accounts and Supabase
 
 - Enable email confirmation in Supabase Auth. Allow the local and deployed `/auth/callback` URLs in the project’s redirect settings. Use the final public origin for the production Site URL.
-- The callback handles email confirmation and password recovery through a PKCE code or a token hash. It synchronizes the member profile after verification. Password recovery is restricted to `/reset-password` and signs the user out after the change.
-- The Sorting Hat flow lives in the registration and sign-in experience. `/sorting` redirects to `/register`. The app reads the assigned house from `profiles.house`, with legacy Auth metadata as a fallback.
-- Account features expect a Supabase `profiles` table with the member’s ID, name, college, phone, house, and BIT student flag. The contact form writes to `contact_submissions` through the Supabase browser client. Configure row-level policies in Supabase for the required profile operations and contact inserts.
+- The callback handles email confirmation and password recovery through a PKCE code or a token hash. It synchronizes the member profile after verification through the `ensure_own_profile` RPC. Password recovery is restricted to `/reset-password` and signs the user out after the change.
+- The Sorting Hat flow lives in the registration and sign-in experience. `/sorting` redirects to `/register`. The app reads the assigned house from `profiles.house`; house and BIT eligibility are managed server-side and are not taken from editable Auth metadata.
+- Account features expect a Supabase `profiles` table with the member’s ID, name, college, phone, house, and BIT student flag. The `20270101000001_lock_down_profiles.sql` migration restricts profile reads to each signed-in member’s own row, revokes direct profile writes, and provides narrow RPCs for profile setup and Common Room member listings. The `20270101000002_update_own_phone.sql` migration provides a verified account RPC for changing the member’s own phone number. The contact form writes to `contact_submissions` through the Supabase browser client. Configure row-level policies in Supabase for contact inserts.
 - New passwords must contain at least 8 characters, include a letter and a number, and be no more than 72 bytes.
 - `src/lib/profile.ts` reads the signed-in user's profile once and shares it between pages. Event status is reused for up to a minute and refreshed after a registration (`src/lib/request-cache.ts`). GET requests to the backend that hit its rate limit wait and retry once; writes are never repeated.
+- The Dashboard lets a signed-in member add or edit their phone number. The update uses the `update_own_phone` RPC.
 - The acceptance letter and the Common Room's opening loader play once per login on each browser. Signing out resets them (`src/lib/arrival-seen.ts`).
 
 ## Content and assets
